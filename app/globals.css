@@ -1348,9 +1348,9 @@ dialog.open {
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
+  overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px
+    max(16px, env(safe-area-inset-bottom));
   background: radial-gradient(
       ellipse at 50% 40%,
       rgba(var(--light), 0.12),
@@ -1361,16 +1361,33 @@ dialog.open {
   animation: appear 0.35s both;
 }
 .gateCard {
-  width: min(420px, 100%);
+  position: relative;
+  box-sizing: border-box;
+  /* auto margins centre the card and still let it scroll when it's taller
+     than a short (landscape) screen */
+  margin: auto;
+  width: min(400px, 100%);
   text-align: center;
-  padding: 34px 28px 26px;
-  border-radius: 24px;
+  padding: clamp(26px, 6vw, 36px) clamp(20px, 6vw, 32px) clamp(22px, 5vw, 28px);
+  border-radius: 26px;
   background:
-    linear-gradient(160deg, rgba(var(--light), 0.09), transparent 60%),
+    linear-gradient(160deg, rgba(var(--light), 0.1), transparent 60%),
     var(--surface);
-  border: 1px solid rgba(var(--light), 0.4);
-  box-shadow: 0 24px 80px #000a;
+  border: 1.5px solid color-mix(in srgb, var(--gold) 75%, transparent);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--gold) 12%, transparent),
+    0 0 42px color-mix(in srgb, var(--gold) 16%, transparent),
+    0 24px 80px #000a;
   animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* thin inner frame, like the edge of a card or invitation */
+.gateCard::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 19px;
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+  pointer-events: none;
 }
 .gateCard h2 {
   font:
@@ -1393,9 +1410,24 @@ dialog.open {
   line-height: 1.5;
 }
 .gateCard form {
+  position: relative;
+  width: 100%;
   margin: 0;
   display: grid;
   gap: 12px;
+}
+.gateCard form label,
+.gateCard .primary {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.gateCard form label {
+  border-color: color-mix(in srgb, var(--gold) 70%, transparent);
+}
+.gateCard input {
+  min-width: 0;
+  width: 100%;
 }
 .gateCard input {
   text-transform: uppercase;
