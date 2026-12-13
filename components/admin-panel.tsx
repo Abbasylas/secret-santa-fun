@@ -46,6 +46,12 @@ export function AdminPanel({
   const [newName, setNewName] = useState("");
   const [newCode, setNewCode] = useState("");
   const [newNote, setNewNote] = useState("");
+  /** Message shown right under a person's row (or "add" for the add form). */
+  const [notes, setNotes] = useState<
+    Record<string, { ok: boolean; text: string }>
+  >({});
+  const tell = (key: string, ok: boolean, text: string) =>
+    setNotes((n) => ({ ...n, [key]: { ok, text } }));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [status, setStatus] = useState("Loading…");
   const [busy, setBusy] = useState(false);
@@ -62,19 +68,30 @@ export function AdminPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function run(payload: Record<string, string>, done: string) {
+  /**
+   * Sends an action; the result (or the reason it was refused) is shown under
+   * the row it belongs to (key), so it's visible right where Abbas tapped.
+   */
+  async function run(
+    payload: Record<string, string>,
+    done: string,
+    key?: string,
+  ) {
     setBusy(true);
     setStatus("");
     const r = await call(me, payload);
     setBusy(false);
     if (typeof r === "string") {
-      setStatus(r);
+      if (key) tell(key, false, r);
+      else setStatus(r);
       return false;
     }
     setData(r);
-    setStatus(
-      r.restarted ? done + " A new round started, so everyone draws again." : done,
-    );
+    const text = r.restarted
+      ? done + " A new round started, so everyone draws again."
+      : done;
+    if (key) tell(key, true, text);
+    else setStatus(text);
     if (r.restarted) onNewRound();
     return true;
   }
@@ -92,13 +109,14 @@ export function AdminPanel({
     const name = newName.trim();
     const code = newCode.trim();
     if (!name || !code) {
-      setStatus("Type a name and a code for the new person.");
+      tell("add", false, "Type a name and a code for the new person.");
       return;
     }
     if (!confirmRestart(`Adding ${name}`)) return;
     const ok = await run(
       { action: "add", name, newCode: code, note: newNote.trim() },
-      `${name} was added with the code “${code}”.`,
+      `Saved ✓ ${name} was added and can log in with “${code}”.`,
+      "add",
     );
     if (!ok) return;
     setNewName("");
@@ -109,16 +127,20 @@ export function AdminPanel({
   async function removePerson(name: string) {
     if (!window.confirm(`Remove ${name} from the Secret Santa?`)) return;
     if (!confirmRestart(`Removing ${name}`)) return;
-    await run({ action: "remove", name }, `${name} was removed.`);
+    await run({ action: "remove", name }, `${name} was removed.`, "add");
   }
 
   async function changeCode(e: FormEvent, name: string) {
     e.preventDefault();
     const newCode = (drafts[name] ?? "").trim();
-    if (!newCode) return;
+    if (!newCode) {
+      tell(name, false, "Type the new code first.");
+      return;
+    }
     const ok = await run(
       { action: "code", name, newCode },
-      `${name}’s code is now “${newCode}”.`,
+      `Saved ✓ ${name} can now log in with “${newCode}”.`,
+      name,
     );
     if (!ok) return;
     setDrafts((d) => ({ ...d, [name]: "" }));
@@ -141,9 +163,10 @@ export function AdminPanel({
       <ShieldCheck className="gilded" />
       <h2 id="panel-heading">Organizer</h2>
       <p>
-        Only you can see this. Add people, or change anyone’s code, then send
-        them their code privately. Codes need at least 4 letters or digits;
-        case and spaces don’t matter.
+        Only you can see this. Each person’s current code is shown under their
+        name. Type a new one and tap Save, then send it to them privately.
+        Codes need at least 4 letters or numbers, in any language; case and
+        spaces don’t matter.
       </p>
       {data && (
         <>
@@ -153,7 +176,9 @@ export function AdminPanel({
                 <form onSubmit={(e) => changeCode(e, p.name)} autoComplete="off">
                   <span>
                     <b>{p.name}</b>
-                    <code>{p.code}</code>
+                    <span className="current">
+                      Code: <code>{p.code}</code>
+                    </span>
                     {p.added && (
                       <button
                         type="button"
@@ -169,9 +194,10 @@ export function AdminPanel({
                   </span>
                   <input
                     value={drafts[p.name] ?? ""}
-                    onChange={(e) =>
-                      setDrafts((d) => ({ ...d, [p.name]: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      setDrafts((d) => ({ ...d, [p.name]: e.target.value }));
+                      setNotes((n) => ({ ...n, [p.name]: { ok: true, text: "" } }));
+                    }}
                     placeholder="New code"
                     aria-label={`New code for ${p.name}`}
                     maxLength={32}
@@ -185,6 +211,14 @@ export function AdminPanel({
                   >
                     Save
                   </button>
+                  {notes[p.name]?.text && (
+                    <p
+                      className={"rowNote " + (notes[p.name].ok ? "ok" : "bad")}
+                      role={notes[p.name].ok ? "status" : "alert"}
+                    >
+                      {notes[p.name].text}
+                    </p>
+                  )}
                 </form>
               </div>
             ))}
@@ -225,6 +259,14 @@ export function AdminPanel({
             >
               Add
             </button>
+            {notes.add?.text && (
+              <p
+                className={"rowNote " + (notes.add.ok ? "ok" : "bad")}
+                role={notes.add.ok ? "status" : "alert"}
+              >
+                {notes.add.text}
+              </p>
+            )}
           </form>
           <p className="round">
             Current round: <code>{data.event}</code> · {data.drawn} of{" "}

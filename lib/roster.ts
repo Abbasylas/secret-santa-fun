@@ -2,8 +2,18 @@ import { exchangeId, participants } from "@/lib/participants";
 import { normalizeName } from "@/lib/draw";
 import { getSettings } from "@/lib/store";
 
+/**
+ * Codes are compared ignoring case, spaces, punctuation and accents, and may
+ * use letters and numbers in any language (for example Arabic).
+ */
 export const normalizeCode = (code: string) =>
-  code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  code
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+/** How many letters and numbers a code has once normalized. */
+export const codeLength = (code: string) => [...normalizeCode(code)].length;
 
 export type Person = {
   name: string;
@@ -55,7 +65,7 @@ export async function getRoster() {
   const roster = people.map((p) => p.name);
   const valid =
     roster.length >= 2 &&
-    people.every((p) => p.name && normalizeCode(p.code).length >= 4) &&
+    people.every((p) => p.name && codeLength(p.code) >= 4) &&
     new Set(roster.map(normalizeName)).size === roster.length &&
     new Set(people.map((p) => normalizeCode(p.code))).size === people.length;
   return { people, roster, group: JSON.stringify(roster), valid };
@@ -68,7 +78,7 @@ export async function currentEvent() {
 
 export async function findByCode(code: string) {
   const wanted = normalizeCode(code);
-  if (wanted.length < 4) return null;
+  if ([...wanted].length < 4) return null;
   const people = await getPeople();
   const index = people.findIndex((p) => normalizeCode(p.code) === wanted);
   if (index < 0) return null;

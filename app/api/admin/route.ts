@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { normalizeName } from "@/lib/draw";
 import {
+  codeLength,
   currentEvent,
   findByCode,
   getPeople,
@@ -55,8 +56,10 @@ async function overview(extra: Record<string, unknown> = {}) {
 /** Checks a new code: returns an error message, or "" when it's fine. */
 async function checkCode(code: string, forName: string) {
   if (code.length > 32) return "Keep the code under 32 characters.";
+  if (!code) return "Type the new code first.";
   const wanted = normalizeCode(code);
-  if (wanted.length < 4) return "Codes need at least 4 letters or digits.";
+  if (codeLength(code) < 4)
+    return "Codes need at least 4 letters or numbers (any language; spaces, symbols and emoji don’t count).";
   const taken = (await getPeople()).find(
     (p) =>
       normalizeName(p.name) !== normalizeName(forName) &&
