@@ -31,9 +31,11 @@ app/
   globals.css           all styles
   api/login/route.ts    checks a secret code, returns the person's name
   api/draw/route.ts     GET draw list · POST draw for a code
+  api/admin/route.ts    organizer only: change codes, start a new round
 components/
   soundtrack.tsx        autoplaying music + mute button
   welcome-gate.tsx      secret-code entry and the welcome greeting
+  admin-panel.tsx       organizer tools (codes and rounds)
   glass-jar.tsx         the SVG glass jar and its letters
   mid-warning.tsx       Twenty One Pilots warning (photo, buzzers, voice)
   motifs.tsx            logos and drawings around the page and in the jar
@@ -63,7 +65,14 @@ tests/                  node:test tests for the matching
 
 Draws are then saved in Redis and survive every redeploy. Without Redis (local `npm run dev`), draws go to `data/draws.json`.
 
-To start a fresh round, change `exchangeId` in `lib/participants.ts`, or delete the `santa:<exchangeId>:round` and `santa:<exchangeId>:claims` keys in the Upstash console.
+## Organizer tools
+
+The person marked `admin: true` in `lib/participants.ts` (Abbas) sees **Organizer tools** under the draw button. Nobody else sees it, and `/api/admin` refuses everyone else's code. From there he can:
+
+- **Change anyone's code.** The new code is saved in the database and replaces the one in `lib/participants.ts`; the old code stops working right away. Send the new one privately.
+- **Start a new round.** Everyone can draw again and gets a new match. The previous round's matches stay in the database but can't be shown on the site any more.
+
+Code changes and the current round are stored in Redis (`santa:codes`, `santa:event`), or in `data/settings.json` locally.
 
 ## Set up a real exchange
 

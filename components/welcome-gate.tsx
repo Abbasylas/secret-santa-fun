@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Gift, KeyRound, Sparkles } from "lucide-react";
 
-export type Me = { name: string; code: string; note?: string };
+export type Me = {
+  name: string;
+  code: string;
+  note?: string;
+  admin?: boolean;
+};
 
 const KEY = "secret-code";
 
@@ -17,13 +22,21 @@ async function login(code: string): Promise<Me | string> {
     const body = (await res.json()) as {
       name?: string;
       note?: string;
+      admin?: boolean;
       error?: string;
     };
     if (!res.ok || !body.name) return body.error ?? "That code didn’t work.";
-    return { name: body.name, note: body.note || "", code };
+    return { name: body.name, note: body.note || "", admin: !!body.admin, code };
   } catch {
     return "Can’t reach the jar. Check the connection and try again.";
   }
+}
+
+/** Keeps this tab signed in under a new code (after the admin changes it). */
+export function rememberCode(code: string) {
+  try {
+    sessionStorage.setItem(KEY, code);
+  } catch {}
 }
 
 export function forgetCode() {

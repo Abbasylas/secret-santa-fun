@@ -1,5 +1,11 @@
-import { exchangeId, showRecipientList } from "@/lib/participants";
-import { findByCode, group, roster, valid } from "@/lib/roster";
+import { showRecipientList } from "@/lib/participants";
+import {
+  currentEvent,
+  findByCode,
+  group,
+  roster,
+  valid,
+} from "@/lib/roster";
 import { claim, getRound } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -22,6 +28,7 @@ const unavailable = () =>
 export async function GET() {
   if (!valid) return setup();
   try {
+    const exchangeId = await currentEvent();
     const round = await getRound(exchangeId);
     if (round && round.roster !== group) return setup();
     const claims = round?.claims ?? {};
@@ -48,11 +55,12 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as DrawBody | null;
   if (!body || typeof body.code !== "string")
     return fail("Enter your secret code first.");
-  if (body.event !== exchangeId)
-    return fail("This draw changed. Refresh the page.", 409);
-  const giver = findByCode(body.code);
-  if (!giver) return fail("That code doesn’t match anyone.", 403);
   try {
+    const exchangeId = await currentEvent();
+    if (body.event !== exchangeId)
+      return fail("A new round started. Refresh the page.", 409);
+    const giver = await findByCode(body.code);
+    if (!giver) return fail("That code doesn’t match anyone.", 403);
     // The round is fixed on the first draw, so drawing again with the same
     // code always shows the same match.
     const match = await claim(exchangeId, group, roster.length, giver.index);

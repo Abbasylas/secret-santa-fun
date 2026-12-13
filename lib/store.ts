@@ -106,6 +106,68 @@ function fileClaim(event: string, roster: string, size: number, giver: number) {
   });
 }
 
+/* ---------- Settings: code changes and the current round ---------- */
+
+export type Settings = {
+  /** Current round ID; missing means exchangeId from participants.ts */
+  event?: string;
+  /** name → code, overriding participants.ts */
+  codes: Record<string, string>;
+};
+
+const settingsFile = path.join(process.cwd(), "data", "settings.json");
+const eventKey = "santa:event";
+const codesKey = "santa:codes";
+
+async function readSettingsFile(): Promise<Settings> {
+  try {
+    return JSON.parse(await fs.readFile(settingsFile, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { codes: {} };
+    throw error;
+  }
+}
+
+async function writeSettingsFile(settings: Settings) {
+  await fs.mkdir(path.dirname(settingsFile), { recursive: true });
+  const temp = settingsFile + "." + process.pid + ".tmp";
+  await fs.writeFile(temp, JSON.stringify(settings, null, 2));
+  await fs.rename(temp, settingsFile);
+}
+
+export async function getSettings(): Promise<Settings> {
+  if (!redis) return locked(readSettingsFile);
+  const [event, codes] = await Promise.all([
+    redis.get<string>(eventKey),
+    redis.hgetall<Record<string, string>>(codesKey),
+  ]);
+  return { event: event ?? undefined, codes: codes ?? {} };
+}
+
+export async function saveCode(name: string, code: string) {
+  if (redis) {
+    await redis.hset(codesKey, { [name]: code });
+    return;
+  }
+  await locked(async () => {
+    const settings = await readSettingsFile();
+    settings.codes[name] = code;
+    await writeSettingsFile(settings);
+  });
+}
+
+export async function saveEvent(event: string) {
+  if (redis) {
+    await redis.set(eventKey, event);
+    return;
+  }
+  await locked(async () => {
+    const settings = await readSettingsFile();
+    settings.event = event;
+    await writeSettingsFile(settings);
+  });
+}
+
 /* ---------- Public API ---------- */
 
 export function getRound(event: string): Promise<Round | null> {

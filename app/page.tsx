@@ -14,6 +14,7 @@ import {
   Gift,
   LockKeyhole,
   Music2,
+  ShieldCheck,
   Snowflake,
   UserRound,
   UsersRound,
@@ -25,7 +26,13 @@ import { Soundtrack } from "@/components/soundtrack";
 import { MidWarning, startAlarm, stopAlarm } from "@/components/mid-warning";
 import { SceneMotifs } from "@/components/motifs";
 import { GlassJar } from "@/components/glass-jar";
-import { WelcomeGate, forgetCode, type Me } from "@/components/welcome-gate";
+import {
+  WelcomeGate,
+  forgetCode,
+  rememberCode,
+  type Me,
+} from "@/components/welcome-gate";
+import { AdminPanel } from "@/components/admin-panel";
 
 type Roster = { name: string; done: boolean }[];
 type State = {
@@ -33,7 +40,14 @@ type State = {
   list: Roster;
   recipients?: Roster;
 };
-type Panel = "help" | "list" | "credits" | "folded" | "open" | null;
+type Panel =
+  | "help"
+  | "list"
+  | "credits"
+  | "admin"
+  | "folded"
+  | "open"
+  | null;
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function Star({ className = "" }: { className?: string }) {
   return (
@@ -400,6 +414,16 @@ export default function Home() {
               Not {me.name}? Use another code
             </button>
           )}
+          {me?.admin && (
+            <button
+              type="button"
+              className="text organizer"
+              disabled={busy}
+              onClick={() => setPanel("admin")}
+            >
+              <ShieldCheck size={15} /> Organizer tools
+            </button>
+          )}
         </form>
       </section>
       <footer>
@@ -464,7 +488,25 @@ export default function Home() {
               <button className="close" aria-label="Close" onClick={dismiss}>
                 <X />
               </button>
-              {panel === "help" ? (
+              {panel === "admin" && me?.admin ? (
+                <AdminPanel
+                  me={me}
+                  onCodeChanged={(code) => {
+                    rememberCode(code);
+                    setMe({ ...me, code });
+                  }}
+                  onNewRound={() => {
+                    setRecipient("");
+                    setPendingName("");
+                    setError("");
+                    ticket.current = "";
+                    try {
+                      sessionStorage.removeItem("pending-ticket");
+                    } catch {}
+                    refresh();
+                  }}
+                />
+              ) : panel === "help" ? (
                 <>
                   <Gift className="gilded" />
                   <h2 id="panel-heading">How it works</h2>

@@ -1,6 +1,7 @@
 // Server only. Each person types their secret code (case, spaces and dashes
-// don't matter) and sees their name and personal note. For a new round,
-// change exchangeId.
+// don't matter) and sees their name and personal note. The admin can change
+// codes and start new rounds from the site; those changes are saved in the
+// database and override the codes below. exchangeId is the first round's ID.
 export const exchangeId = "christmas-2026";
 
 export type Participant = {
@@ -10,6 +11,8 @@ export type Participant = {
   code: string;
   /** Optional personal message shown on the welcome card after login. */
   note?: string;
+  /** Can start a new round and change everyone's code. */
+  admin?: boolean;
 };
 
 export const participants: Participant[] = [
@@ -18,7 +21,7 @@ export const participants: Participant[] = [
   { name: "Youness", code: "Docking", note: "im thinking about u erotically rn" },
   { name: "Jana", code: "Therapy Is Bad", note: "I hope you get youness" },
   { name: "Sophia", code: "Scissor Me Please", note: "If you get me id accept head as a gift" },
-  { name: "Abbas", code: "Goat" },
+  { name: "Abbas", code: "Goat", admin: true },
   { name: "Baschir", code: "loml", note: "badde yek" },
   { name: "Sally", code: "Sallymonella", note: "Medical lab???? really????" },
 ];

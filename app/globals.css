@@ -1451,3 +1451,80 @@ dialog.open {
   font-style: italic;
   line-height: 1.45;
 }
+
+.organizer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.organizer svg {
+  color: var(--gold);
+}
+.admin .codes {
+  margin: 14px 0;
+  display: grid;
+  gap: 8px;
+}
+.admin .codes form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff0b;
+}
+.admin .codes form > span {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+}
+.admin .codes span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+.admin code {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+.admin .codes input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid #ffffff40;
+  background: #0003;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.admin .codes button {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffffff40;
+  background: #ffffff1a;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin .codes button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.admin .round {
+  font-size: 0.85rem;
+}
+.admin .status {
+  min-height: 1.4em;
+  margin-top: 10px;
+  font-size: 0.88rem;
+}

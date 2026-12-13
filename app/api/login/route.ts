@@ -19,12 +19,16 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     code?: unknown;
   } | null;
-  const person =
-    typeof body?.code === "string" ? findByCode(body.code) : null;
+  let person: Awaited<ReturnType<typeof findByCode>> = null;
+  try {
+    person = typeof body?.code === "string" ? await findByCode(body.code) : null;
+  } catch {
+    return reply({ error: "The jar is unavailable. Please try again in a moment." }, 503);
+  }
   if (!person)
     return reply(
       { error: "That code doesn’t match anyone. Check it and try again." },
       401,
     );
-  return reply({ name: person.name, note: person.note });
+  return reply({ name: person.name, note: person.note, admin: person.admin });
 }
