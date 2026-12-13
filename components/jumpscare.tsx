@@ -158,12 +158,18 @@ export function Jumpscare({
   useEffect(() => {
     const dialog = ref.current;
     // A modal dialog sits above everything, including the wish list panel.
-    dialog?.showModal();
+    try {
+      if (!dialog?.open) dialog?.showModal();
+    } catch {
+      dialog?.setAttribute("open", "");
+    }
     return () => dialog?.close();
   }, []);
   useEffect(() => {
     if (!shown) return;
-    scream();
+    try {
+      scream();
+    } catch {} // no sound is better than a broken page
     try {
       navigator.vibrate?.([400, 80, 400]);
     } catch {}

@@ -1901,3 +1901,8 @@ dialog.jumpscare:not(.shown) p {
   animation-play-state: paused;
   opacity: 0;
 }
+/* Taps register straight away on phones (no double-tap zoom delay) */
+.wishlist button,
+.wishlist textarea {
+  touch-action: manipulation;
+}

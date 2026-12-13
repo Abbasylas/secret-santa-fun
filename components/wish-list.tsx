@@ -25,17 +25,26 @@ async function call(
   text?: string,
   remove = false,
 ): Promise<Wishes | string> {
+  // Give up after 15 seconds so the buttons never stay stuck.
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 15000);
   try {
     const res = await fetch("/api/wishes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: me.code, text, delete: remove || undefined }),
+      signal: stop.signal,
+      cache: "no-store",
     });
-    const body = (await res.json()) as Wishes & { error?: string };
-    if (!res.ok) return body.error ?? "That didn’t work.";
+    const body = (await res.json().catch(() => ({}))) as Wishes & {
+      error?: string;
+    };
+    if (!res.ok) return body.error ?? "That didn’t work. Please try again.";
     return body;
   } catch {
     return "Can’t reach the jar. Check the connection and try again.";
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -48,6 +57,7 @@ export function WishList({ me }: { me: Me }) {
   const [data, setData] = useState<Wishes | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   /** The "greed" pop-up shown after a list is saved. */
   const [judged, setJudged] = useState(false);
   /** Or, half the time, the jumpscare. */
@@ -71,32 +81,57 @@ export function WishList({ me }: { me: Me }) {
     });
   }, [me]);
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    primeScream(); // sound has to be unlocked during the tap
+  /** Saves (text) or deletes (null) the list, always ending with a message. */
+  async function send(next: string | null) {
+    setConfirmDelete(false);
+    try {
+      primeScream(); // sound has to be unlocked during the tap
+    } catch {}
     setBusy(true);
     setNote(null);
-    const r = await call(me, text);
-    setBusy(false);
-    if (typeof r === "string") return setNote({ ok: false, text: r });
-    setData(r);
-    setText(r.mine);
-    setNote({ ok: true, text: "Saved ✓ Your Secret Santa can see this." });
-    void surprise();
+    try {
+      const r =
+        next === null ? await call(me, undefined, true) : await call(me, next);
+      if (typeof r === "string") return setNote({ ok: false, text: r });
+      setData(r);
+      setText(r.mine);
+      setNote({
+        ok: true,
+        text:
+          next === null
+            ? "Deleted. You can write a new list any time."
+            : "Saved ✓ Your Secret Santa can see this.",
+      });
+      try {
+        await surprise();
+      } catch {}
+    } catch (error) {
+      setNote({
+        ok: false,
+        text: "Something went wrong: " + String(error) + ". Please try again.",
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function remove() {
-    if (!window.confirm("Delete your wish list?")) return;
-    primeScream();
-    setBusy(true);
-    setNote(null);
-    const r = await call(me, undefined, true);
-    setBusy(false);
-    if (typeof r === "string") return setNote({ ok: false, text: r });
-    setData(r);
-    setText(r.mine);
-    setNote({ ok: true, text: "Deleted. You can write a new list any time." });
-    void surprise();
+  function save(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    if (!text.trim())
+      return setNote({ ok: false, text: "Write your wish list first." });
+    void send(text);
+  }
+
+  /** Delete asks first, in the page itself (some browsers block pop-ups). */
+  function remove() {
+    if (busy) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      setNote({ ok: false, text: "Tap “Yes, delete” to delete your list." });
+      return;
+    }
+    void send(null);
   }
 
   const theirs = data?.recipient;
@@ -141,8 +176,8 @@ export function WishList({ me }: { me: Me }) {
           {text.length} / {LIMIT}
         </span>
         <div className="actions">
-          <button type="submit" disabled={busy || !text.trim()}>
-            Save my list
+          <button type="submit" disabled={busy}>
+            {busy && data ? "Saving…" : "Save my list"}
           </button>
           {data?.mine && (
             <button
@@ -151,7 +186,7 @@ export function WishList({ me }: { me: Me }) {
               onClick={remove}
               disabled={busy}
             >
-              <Trash2 size={16} /> Delete
+              <Trash2 size={16} /> {confirmDelete ? "Yes, delete" : "Delete"}
             </button>
           )}
         </div>
