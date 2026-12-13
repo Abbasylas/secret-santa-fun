@@ -126,18 +126,23 @@ export type Settings = {
   event?: string;
   /** name → code, overriding participants.ts */
   codes: Record<string, string>;
+  /** People added from the organizer panel: name → note ("" for none) */
+  extra: Record<string, string>;
 };
 
 const settingsFile = path.join(process.cwd(), "data", "settings.json");
 const eventKey = "santa:event";
 const codesKey = "santa:codes";
+const extraKey = "santa:extra";
 
 async function readSettingsFile(): Promise<Settings> {
   noDisk();
   try {
-    return JSON.parse(await fs.readFile(settingsFile, "utf8"));
+    const saved = JSON.parse(await fs.readFile(settingsFile, "utf8"));
+    return { codes: {}, extra: {}, ...saved };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { codes: {} };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      return { codes: {}, extra: {} };
     throw error;
   }
 }
@@ -151,11 +156,12 @@ async function writeSettingsFile(settings: Settings) {
 
 export async function getSettings(): Promise<Settings> {
   if (!redis) return locked(readSettingsFile);
-  const [event, codes] = await Promise.all([
+  const [event, codes, extra] = await Promise.all([
     redis.get(eventKey),
     redis.hgetall(codesKey),
+    redis.hgetall(extraKey),
   ]);
-  return { event: event ?? undefined, codes };
+  return { event: event ?? undefined, codes, extra };
 }
 
 export async function saveCode(name: string, code: string) {
@@ -166,6 +172,36 @@ export async function saveCode(name: string, code: string) {
   await locked(async () => {
     const settings = await readSettingsFile();
     settings.codes[name] = code;
+    await writeSettingsFile(settings);
+  });
+}
+
+/** Adds a person (or updates one added earlier) with their code and note. */
+export async function savePerson(name: string, code: string, note: string) {
+  if (redis) {
+    await redis.hset(codesKey, name, code);
+    await redis.hset(extraKey, name, note);
+    return;
+  }
+  await locked(async () => {
+    const settings = await readSettingsFile();
+    settings.codes[name] = code;
+    settings.extra[name] = note;
+    await writeSettingsFile(settings);
+  });
+}
+
+/** Removes a person who was added from the organizer panel. */
+export async function deletePerson(name: string) {
+  if (redis) {
+    await redis.hdel(extraKey, name);
+    await redis.hdel(codesKey, name);
+    return;
+  }
+  await locked(async () => {
+    const settings = await readSettingsFile();
+    delete settings.extra[name];
+    delete settings.codes[name];
     await writeSettingsFile(settings);
   });
 }

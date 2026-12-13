@@ -1,4 +1,4 @@
-import { findByCode, valid } from "@/lib/roster";
+import { findByCode } from "@/lib/roster";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,11 +11,6 @@ const reply = (value: unknown, status = 200) =>
 
 /** Checks a secret code and says whose it is. */
 export async function POST(request: Request) {
-  if (!valid)
-    return reply(
-      { error: "The organizer needs to check the names and codes." },
-      409,
-    );
   const body = (await request.json().catch(() => null)) as {
     code?: unknown;
   } | null;

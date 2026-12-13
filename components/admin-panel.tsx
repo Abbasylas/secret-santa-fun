@@ -1,10 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { RefreshCw, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import type { Me } from "@/components/welcome-gate";
 
-type Overview = { event: string; people: { name: string; code: string }[] };
+type Overview = {
+  event: string;
+  /** How many people have drawn in the current round */
+  drawn: number;
+  /** True when this change started a new round */
+  restarted?: boolean;
+  people: { name: string; code: string; note: string; added: boolean }[];
+};
 
 async function call(
   me: Me,
@@ -36,6 +43,9 @@ export function AdminPanel({
   onNewRound: () => void;
 }) {
   const [data, setData] = useState<Overview | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const [newNote, setNewNote] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [status, setStatus] = useState("Loading…");
   const [busy, setBusy] = useState(false);
@@ -62,8 +72,44 @@ export function AdminPanel({
       return false;
     }
     setData(r);
-    setStatus(done);
+    setStatus(
+      r.restarted ? done + " A new round started, so everyone draws again." : done,
+    );
+    if (r.restarted) onNewRound();
     return true;
+  }
+
+  /** Asks first when a change to the list would restart a round. */
+  function confirmRestart(what: string) {
+    if (!data?.drawn) return true;
+    return window.confirm(
+      `${data.drawn} ${data.drawn === 1 ? "person has" : "people have"} already drawn. ${what} changes who can be matched, so a new round will start and everyone draws again. Continue?`,
+    );
+  }
+
+  async function addPerson(e: FormEvent) {
+    e.preventDefault();
+    const name = newName.trim();
+    const code = newCode.trim();
+    if (!name || !code) {
+      setStatus("Type a name and a code for the new person.");
+      return;
+    }
+    if (!confirmRestart(`Adding ${name}`)) return;
+    const ok = await run(
+      { action: "add", name, newCode: code, note: newNote.trim() },
+      `${name} was added with the code “${code}”.`,
+    );
+    if (!ok) return;
+    setNewName("");
+    setNewCode("");
+    setNewNote("");
+  }
+
+  async function removePerson(name: string) {
+    if (!window.confirm(`Remove ${name} from the Secret Santa?`)) return;
+    if (!confirmRestart(`Removing ${name}`)) return;
+    await run({ action: "remove", name }, `${name} was removed.`);
   }
 
   async function changeCode(e: FormEvent, name: string) {
@@ -95,9 +141,9 @@ export function AdminPanel({
       <ShieldCheck className="gilded" />
       <h2 id="panel-heading">Organizer</h2>
       <p>
-        Only you can see this. Change anyone’s code here, then send them the new
-        one privately. Codes need at least 4 letters or digits; case and spaces
-        don’t matter.
+        Only you can see this. Add people, or change anyone’s code, then send
+        them their code privately. Codes need at least 4 letters or digits;
+        case and spaces don’t matter.
       </p>
       {data && (
         <>
@@ -108,6 +154,18 @@ export function AdminPanel({
                   <span>
                     <b>{p.name}</b>
                     <code>{p.code}</code>
+                    {p.added && (
+                      <button
+                        type="button"
+                        className="remove"
+                        onClick={() => removePerson(p.name)}
+                        disabled={busy}
+                        aria-label={`Remove ${p.name}`}
+                        title={`Remove ${p.name}`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </span>
                   <input
                     value={drafts[p.name] ?? ""}
@@ -131,8 +189,46 @@ export function AdminPanel({
               </div>
             ))}
           </div>
+          <form className="add" onSubmit={addPerson} autoComplete="off">
+            <h3>
+              <UserPlus size={17} /> Add a person
+            </h3>
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Name"
+              aria-label="New person’s name"
+              maxLength={30}
+              disabled={busy}
+            />
+            <input
+              value={newCode}
+              onChange={(e) => setNewCode(e.target.value)}
+              placeholder="Their secret code"
+              aria-label="New person’s secret code"
+              maxLength={32}
+              autoCorrect="off"
+              spellCheck={false}
+              disabled={busy}
+            />
+            <input
+              value={newNote}
+              onChange={(e) => setNewNote(e.target.value)}
+              placeholder="Welcome note (optional)"
+              aria-label="Welcome note for the new person (optional)"
+              maxLength={300}
+              disabled={busy}
+            />
+            <button
+              type="submit"
+              disabled={busy || !newName.trim() || !newCode.trim()}
+            >
+              Add
+            </button>
+          </form>
           <p className="round">
-            Current round: <code>{data.event}</code>
+            Current round: <code>{data.event}</code> · {data.drawn} of{" "}
+            {data.people.length} drawn
           </p>
           <button className="primary" onClick={newRound} disabled={busy}>
             <RefreshCw size={18} /> Start a new round

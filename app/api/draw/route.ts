@@ -1,11 +1,5 @@
 import { showRecipientList } from "@/lib/participants";
-import {
-  currentEvent,
-  findByCode,
-  group,
-  roster,
-  valid,
-} from "@/lib/roster";
+import { currentEvent, findByCode, getRoster } from "@/lib/roster";
 import { claim, getRound } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -26,8 +20,9 @@ const unavailable = () =>
 
 /** The draw list: who has taken their turn (never who got whom). */
 export async function GET() {
-  if (!valid) return setup();
   try {
+    const { roster, group, valid } = await getRoster();
+    if (!valid) return setup();
     const exchangeId = await currentEvent();
     const round = await getRound(exchangeId);
     if (round && round.roster !== group) return setup();
@@ -49,13 +44,14 @@ export async function GET() {
 
 /** Draws for the person whose secret code is sent. */
 export async function POST(request: Request) {
-  if (!valid) return setup();
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return fail("Use the draw button.", 415);
   const body = (await request.json().catch(() => null)) as DrawBody | null;
   if (!body || typeof body.code !== "string")
     return fail("Enter your secret code first.");
   try {
+    const { roster, group, valid } = await getRoster();
+    if (!valid) return setup();
     const exchangeId = await currentEvent();
     if (body.event !== exchangeId)
       return fail("A new round started. Refresh the page.", 409);

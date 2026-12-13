@@ -5,29 +5,60 @@ import { getSettings } from "@/lib/store";
 export const normalizeCode = (code: string) =>
   code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-const base = participants
-  .map((p) => ({
-    name: p.name.trim(),
-    code: p.code.trim(),
-    note: p.note?.trim() ?? "",
-    admin: !!p.admin,
-  }))
-  .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+export type Person = {
+  name: string;
+  code: string;
+  note: string;
+  admin: boolean;
+  /** Added from the organizer panel (can be removed there). */
+  added: boolean;
+};
 
-/** Names in a fixed order; positions in this list identify people. */
-export const roster = base.map((p) => p.name);
-export const group = JSON.stringify(roster);
+const base: Person[] = participants.map((p) => ({
+  name: p.name.trim(),
+  code: p.code.trim(),
+  note: p.note?.trim() ?? "",
+  admin: !!p.admin,
+  added: false,
+}));
 
-/** False when the organizer's list has duplicate names. */
-export const valid =
-  roster.length >= 2 &&
-  base.every((p) => p.name) &&
-  new Set(roster.map(normalizeName)).size === roster.length;
+export const isBaseName = (name: string) =>
+  base.some((p) => normalizeName(p.name) === normalizeName(name));
 
-/** Everyone with their current code (saved changes override the defaults). */
-export async function getPeople() {
-  const { codes } = await getSettings();
-  return base.map((p) => ({ ...p, code: codes[p.name] ?? p.code }));
+const byName = (a: Person, b: Person) =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
+/**
+ * Everyone in a fixed order (positions identify people in a round): the
+ * people in lib/participants.ts plus those the organizer added, with codes
+ * changed from the organizer panel taking the place of the defaults.
+ */
+export async function getPeople(): Promise<Person[]> {
+  const { codes, extra } = await getSettings();
+  const added: Person[] = Object.entries(extra)
+    .filter(([name]) => !isBaseName(name))
+    .map(([name, note]) => ({
+      name,
+      code: codes[name] ?? "",
+      note,
+      admin: false,
+      added: true,
+    }));
+  return [...base, ...added]
+    .map((p) => ({ ...p, code: codes[p.name] ?? p.code }))
+    .sort(byName);
+}
+
+/** The list a round is drawn for, and whether it can be drawn at all. */
+export async function getRoster() {
+  const people = await getPeople();
+  const roster = people.map((p) => p.name);
+  const valid =
+    roster.length >= 2 &&
+    people.every((p) => p.name && normalizeCode(p.code).length >= 4) &&
+    new Set(roster.map(normalizeName)).size === roster.length &&
+    new Set(people.map((p) => normalizeCode(p.code))).size === people.length;
+  return { people, roster, group: JSON.stringify(roster), valid };
 }
 
 /** The round people are drawing in now. */

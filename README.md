@@ -74,10 +74,13 @@ Without Redis (local `npm run dev`), everything is saved under `data/`.
 
 The person marked `admin: true` in `lib/participants.ts` (Abbas) sees **Organizer tools** under the draw button. Nobody else sees it, and `/api/admin` refuses everyone else's code. From there he can:
 
+- **Add people.** Type a name, their secret code and an optional welcome note. They can log in straight away. People added here can be removed again with the bin icon.
 - **Change anyone's code.** The new code is saved in the database and replaces the one in `lib/participants.ts`; the old code stops working right away. Send the new one privately.
 - **Start a new round.** Everyone can draw again and gets a new match. The previous round's matches stay in the database but can't be shown on the site any more.
 
-Code changes and the current round are stored in Redis (`santa:codes`, `santa:event`), or in `data/settings.json` locally.
+Adding or removing someone after people have drawn changes who can be matched, so a new round starts automatically (he's asked to confirm first).
+
+Code changes, added people and the current round are stored in Redis (`santa:codes`, `santa:extra`, `santa:event`), or in `data/settings.json` locally.
 
 ## Set up a real exchange
 

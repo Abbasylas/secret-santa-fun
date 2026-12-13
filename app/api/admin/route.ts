@@ -1,12 +1,19 @@
 import { randomBytes } from "node:crypto";
+import { normalizeName } from "@/lib/draw";
 import {
   currentEvent,
   findByCode,
   getPeople,
+  isBaseName,
   normalizeCode,
-  roster,
 } from "@/lib/roster";
-import { saveCode, saveEvent } from "@/lib/store";
+import {
+  deletePerson,
+  getRound,
+  saveCode,
+  saveEvent,
+  savePerson,
+} from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +24,7 @@ type AdminBody = {
   action?: unknown;
   name?: unknown;
   newCode?: unknown;
+  note?: unknown;
 };
 
 const reply = (value: unknown, status = 200) =>
@@ -25,20 +33,62 @@ const reply = (value: unknown, status = 200) =>
     headers: { "Cache-Control": "private, no-store" },
   });
 const fail = (error: string, status = 400) => reply({ error }, status);
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-async function overview() {
+async function overview(extra: Record<string, unknown> = {}) {
   const people = await getPeople();
+  const event = await currentEvent();
+  const round = await getRound(event);
   return {
-    event: await currentEvent(),
-    people: people.map((p) => ({ name: p.name, code: p.code })),
+    event,
+    drawn: Object.keys(round?.claims ?? {}).length,
+    people: people.map((p) => ({
+      name: p.name,
+      code: p.code,
+      note: p.note,
+      added: p.added,
+    })),
+    ...extra,
   };
+}
+
+/** Checks a new code: returns an error message, or "" when it's fine. */
+async function checkCode(code: string, forName: string) {
+  if (code.length > 32) return "Keep the code under 32 characters.";
+  const wanted = normalizeCode(code);
+  if (wanted.length < 4) return "Codes need at least 4 letters or digits.";
+  const taken = (await getPeople()).find(
+    (p) =>
+      normalizeName(p.name) !== normalizeName(forName) &&
+      normalizeCode(p.code) === wanted,
+  );
+  return taken ? `${taken.name} already has that code.` : "";
+}
+
+const newEventId = () =>
+  "round-" +
+  new Date().toISOString().slice(0, 10) +
+  "-" +
+  randomBytes(3).toString("hex");
+
+/**
+ * When the list of people changes after someone has drawn, the old matches
+ * no longer fit, so a new round starts. Returns true when it did.
+ */
+async function restartIfDrawn() {
+  const round = await getRound(await currentEvent());
+  if (!round || Object.keys(round.claims).length === 0) return false;
+  await saveEvent(newEventId());
+  return true;
 }
 
 /**
  * Admin only (the person marked admin in lib/participants.ts):
- *  - action "view": current round and everyone's codes
- *  - action "code": change one person's code
- *  - action "round": start a new round (everyone can draw again)
+ *  - "view":   current round and everyone's codes
+ *  - "code":   change one person's code
+ *  - "add":    add a person with a code and an optional note
+ *  - "remove": remove a person who was added here
+ *  - "round":  start a new round (everyone can draw again)
  */
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
@@ -49,34 +99,52 @@ export async function POST(request: Request) {
   try {
     const me = await findByCode(body.code);
     if (!me?.admin) return fail("Only the organizer can do this.", 403);
+    const people = await getPeople();
 
     if (body.action === "view") return reply(await overview());
 
     if (body.action === "code") {
-      const name = typeof body.name === "string" ? body.name : "";
-      const newCode =
-        typeof body.newCode === "string" ? body.newCode.trim() : "";
-      if (!roster.includes(name)) return fail("That person isn’t on the list.");
-      if (newCode.length > 32) return fail("Keep the code under 32 characters.");
-      const wanted = normalizeCode(newCode);
-      if (wanted.length < 4)
-        return fail("Codes need at least 4 letters or digits.");
-      const people = await getPeople();
-      const taken = people.find(
-        (p) => p.name !== name && normalizeCode(p.code) === wanted,
-      );
-      if (taken) return fail(`${taken.name} already has that code.`, 409);
+      const name = text(body.name);
+      const newCode = text(body.newCode);
+      if (!people.some((p) => p.name === name))
+        return fail("That person isn’t on the list.");
+      const problem = await checkCode(newCode, name);
+      if (problem) return fail(problem, 409);
       await saveCode(name, newCode);
       return reply(await overview());
     }
 
+    if (body.action === "add") {
+      const name = text(body.name).replace(/\s+/g, " ");
+      const newCode = text(body.newCode);
+      const note = text(body.note);
+      if (!name) return fail("Type the person’s name.");
+      if (name.length > 30) return fail("Keep the name under 30 characters.");
+      if (note.length > 300) return fail("Keep the note under 300 characters.");
+      if (people.some((p) => normalizeName(p.name) === normalizeName(name)))
+        return fail(`${name} is already on the list.`, 409);
+      const problem = await checkCode(newCode, name);
+      if (problem) return fail(problem, 409);
+      const restarted = await restartIfDrawn();
+      await savePerson(name, newCode, note);
+      return reply(await overview({ restarted }));
+    }
+
+    if (body.action === "remove") {
+      const name = text(body.name);
+      const person = people.find((p) => p.name === name);
+      if (!person) return fail("That person isn’t on the list.");
+      if (!person.added || isBaseName(name))
+        return fail("Only people added here can be removed.");
+      if (people.length <= 2)
+        return fail("At least two people are needed for a draw.");
+      const restarted = await restartIfDrawn();
+      await deletePerson(name);
+      return reply(await overview({ restarted }));
+    }
+
     if (body.action === "round") {
-      const event =
-        "round-" +
-        new Date().toISOString().slice(0, 10) +
-        "-" +
-        randomBytes(3).toString("hex");
-      await saveEvent(event);
+      await saveEvent(newEventId());
       return reply(await overview());
     }
 

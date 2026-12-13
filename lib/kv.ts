@@ -19,6 +19,7 @@ export type KV = {
   hset(key: string, field: string, value: string): Promise<void>;
   /** HSETNX: only when the field is missing. */
   hsetnx(key: string, field: string, value: string): Promise<void>;
+  hdel(key: string, field: string): Promise<void>;
 };
 
 const env = process.env;
@@ -60,6 +61,9 @@ function upstash(url: string, token: string): KV {
     },
     async hsetnx(key, field, value) {
       await r.hsetnx(key, field, value);
+    },
+    async hdel(key, field) {
+      await r.hdel(key, field);
     },
   };
 }
@@ -109,6 +113,9 @@ function tcp(url: string): KV {
     },
     async hsetnx(key, field, value) {
       await send(["HSETNX", key, field, value]);
+    },
+    async hdel(key, field) {
+      await send(["HDEL", key, field]);
     },
   };
 }
