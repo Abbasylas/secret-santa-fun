@@ -35,6 +35,7 @@ import {
 import { AdminPanel } from "@/components/admin-panel";
 import { WishList } from "@/components/wish-list";
 import { budget } from "@/lib/budget";
+import { preloadSurprises } from "@/lib/surprise-images";
 
 type Roster = { name: string; done: boolean }[];
 type State = {
@@ -165,6 +166,10 @@ export default function Home() {
       window.removeEventListener("focus", refresh);
     };
   }, [refresh]);
+  useEffect(() => {
+    // Get the wish list surprise pictures ready as soon as someone logs in.
+    if (me) preloadSurprises();
+  }, [me]);
   useEffect(() => {
     if (panel) {
       if (!dialog.current?.open) dialog.current?.showModal();

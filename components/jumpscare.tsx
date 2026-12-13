@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { SCARE_SRC } from "@/lib/surprise-images";
 
 /*
  * A jumpscare: a face fills the screen with a sudden hit, a slow distorted
@@ -178,7 +179,7 @@ export function Jumpscare({
       }}
       onClick={onDone}
     >
-      <img src="/scare.jpg" alt="" />
+      <img src={SCARE_SRC} alt="" decoding="sync" />
       <p>{caption}</p>
     </dialog>
   );

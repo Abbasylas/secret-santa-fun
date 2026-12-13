@@ -5,6 +5,12 @@ import { Gift, Trash2 } from "lucide-react";
 import type { Me } from "@/components/welcome-gate";
 import { budget } from "@/lib/budget";
 import { Jumpscare, primeScream } from "@/components/jumpscare";
+import {
+  GREED_SRC,
+  SCARE_SRC,
+  preloadSurprises,
+  whenReady,
+} from "@/lib/surprise-images";
 
 /** Same limit as the server (app/api/wishes/route.ts). */
 const LIMIT = 5000;
@@ -49,9 +55,14 @@ export function WishList({ me }: { me: Me }) {
   const [scared, setScared] = useState(false);
   const afterScare = useCallback(() => setScared(false), []);
   /** After a save or delete: a 50/50 chance of either surprise. */
-  const surprise = () => (Math.random() < 0.5 ? setScared : setJudged)(true);
+  async function surprise() {
+    const scare = Math.random() < 0.5;
+    await whenReady(scare ? SCARE_SRC : GREED_SRC);
+    (scare ? setScared : setJudged)(true);
+  }
 
   useEffect(() => {
+    preloadSurprises();
     void call(me).then((r) => {
       setBusy(false);
       if (typeof r === "string") return setNote({ ok: false, text: r });
@@ -71,7 +82,7 @@ export function WishList({ me }: { me: Me }) {
     setData(r);
     setText(r.mine);
     setNote({ ok: true, text: "Saved ✓ Your Secret Santa can see this." });
-    surprise();
+    void surprise();
   }
 
   async function remove() {
@@ -85,7 +96,7 @@ export function WishList({ me }: { me: Me }) {
     setData(r);
     setText(r.mine);
     setNote({ ok: true, text: "Deleted. You can write a new list any time." });
-    surprise();
+    void surprise();
   }
 
   const theirs = data?.recipient;
@@ -105,7 +116,7 @@ export function WishList({ me }: { me: Me }) {
           onClick={() => setJudged(false)}
         >
           <figure>
-            <img src="/greed.jpg" alt="Disgusted face" />
+            <img src={GREED_SRC} alt="Disgusted face" />
             <figcaption>disgusted by your greed</figcaption>
           </figure>
           <span>tap to close</span>

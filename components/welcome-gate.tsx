@@ -1,5 +1,6 @@
 "use client";
 
+import { preloadSurprises } from "@/lib/surprise-images";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Gift, KeyRound, Sparkles } from "lucide-react";
 
@@ -98,6 +99,7 @@ export function WelcomeGate({ onEnter }: { onEnter: (me: Me) => void }) {
       sessionStorage.setItem(KEY, me.code);
     } catch {}
     setHello(me);
+    preloadSurprises();
     timer.current = window.setTimeout(
       () => onEnter(me),
       me.note ? 9000 : 4500,
