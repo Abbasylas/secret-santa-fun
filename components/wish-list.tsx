@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Gift, Trash2 } from "lucide-react";
 import type { Me } from "@/components/welcome-gate";
 import { budget } from "@/lib/budget";
-import { Jumpscare, primeScream } from "@/components/jumpscare";
 import {
   GREED_SRC,
   preloadSurprises,
@@ -60,15 +59,10 @@ export function WishList({ me }: { me: Me }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** The "greed" pop-up shown after a list is saved. */
   const [judged, setJudged] = useState(false);
-  /** Or, half the time, the jumpscare. */
-  const [scared, setScared] = useState(false);
-  const afterScare = useCallback(() => setScared(false), []);
-  /** After a save or delete: a 50/50 chance of either surprise. */
+  /** After a save or delete: the photo, once it has loaded. */
   async function surprise() {
-    const scare = Math.random() < 0.5;
-    // The jumpscare picture is built in; the photo is preloaded at login.
-    if (!scare) await whenReady(GREED_SRC);
-    (scare ? setScared : setJudged)(true);
+    await whenReady(GREED_SRC);
+    setJudged(true);
   }
 
   useEffect(() => {
@@ -84,9 +78,6 @@ export function WishList({ me }: { me: Me }) {
   /** Saves (text) or deletes (null) the list, always ending with a message. */
   async function send(next: string | null) {
     setConfirmDelete(false);
-    try {
-      primeScream(); // sound has to be unlocked during the tap
-    } catch {}
     setBusy(true);
     setNote(null);
     try {
@@ -137,12 +128,6 @@ export function WishList({ me }: { me: Me }) {
   const theirs = data?.recipient;
   return (
     <div className="admin wishlist">
-      {scared && (
-        <Jumpscare
-          caption="how many more times are you going to change your mind."
-          onDone={afterScare}
-        />
-      )}
       {judged && (
         <button
           type="button"

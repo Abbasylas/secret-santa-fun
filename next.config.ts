@@ -9,7 +9,6 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   async headers() {
     return [
-      { source: "/scare-v:version.webp", headers: forever },
       { source: "/greed-v:version.webp", headers: forever },
     ];
   },

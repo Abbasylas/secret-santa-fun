@@ -4,7 +4,6 @@
  * version: when a picture changes, save it under a new name (…-v2.webp) and
  * update it here, so browsers that cached the old one pick up the new one.
  */
-/** The jumpscare picture itself is built into the page: lib/scare-image.ts */
 export const GREED_SRC = "/greed-v1.webp";
 
 const ready = new Map<string, Promise<void>>();

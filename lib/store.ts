@@ -324,6 +324,47 @@ export async function deleteWishes(name: string) {
   });
 }
 
+/* ---------- Suspects: who each person thinks their Secret Santa is ---------- */
+
+const guessesFile = path.join(process.cwd(), "data", "guesses.json");
+/** Guesses belong to one round, so a new round starts with a clean slate. */
+const guessesKey = (event: string) => `santa:${event}:guesses`;
+
+async function readGuessesFile(): Promise<Record<string, Record<string, string>>> {
+  noDisk();
+  try {
+    return JSON.parse(await fs.readFile(guessesFile, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+/** name → the person they suspect, for one round. */
+export async function getGuesses(event: string): Promise<Record<string, string>> {
+  if (redis) return redis.hgetall(guessesKey(event));
+  return locked(async () => (await readGuessesFile())[event] ?? {});
+}
+
+/** Saves a guess; an empty guess takes the earlier one back. */
+export async function saveGuess(event: string, name: string, guess: string) {
+  if (redis) {
+    if (guess) await redis.hset(guessesKey(event), name, guess);
+    else await redis.hdel(guessesKey(event), name);
+    return;
+  }
+  await locked(async () => {
+    const all = await readGuessesFile();
+    const round = (all[event] ??= {});
+    if (guess) round[name] = guess;
+    else delete round[name];
+    await fs.mkdir(path.dirname(guessesFile), { recursive: true });
+    const temp = guessesFile + "." + process.pid + ".tmp";
+    await fs.writeFile(temp, JSON.stringify(all, null, 2));
+    await fs.rename(temp, guessesFile);
+  });
+}
+
 /** Checks that storage can be reached (for /api/health). */
 export async function ping() {
   if (redis) await redis.get("santa:ping");

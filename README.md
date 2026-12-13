@@ -91,6 +91,13 @@ Each person only ever sees their own list and, once they've drawn, the list
 of the one person they're buying for (`/api/wishes`). Lists are kept across
 new rounds.
 
+## Were the suspects caught?
+
+Everyone can guess who their Secret Santa is (not themselves), change or clear
+the guess whenever they like, and see a board of every person and who they
+suspect (`/api/guesses`). Guesses belong to a round, so a new round starts
+with an empty board.
+
 ## Draw rules
 
 A person in `lib/participants.ts` can have `only: [...names]`: they will only

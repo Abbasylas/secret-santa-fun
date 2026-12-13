@@ -13,6 +13,7 @@ import {
   CircleHelp,
   Gift,
   LockKeyhole,
+  Search,
   Music2,
   ShieldCheck,
   Snowflake,
@@ -34,6 +35,7 @@ import {
 } from "@/components/welcome-gate";
 import { AdminPanel } from "@/components/admin-panel";
 import { WishList } from "@/components/wish-list";
+import { Suspects } from "@/components/suspects";
 import { budget } from "@/lib/budget";
 import { preloadSurprises } from "@/lib/surprise-images";
 
@@ -49,6 +51,7 @@ type Panel =
   | "credits"
   | "admin"
   | "wishes"
+  | "suspects"
   | "folded"
   | "open"
   | null;
@@ -435,6 +438,16 @@ export default function Home() {
               <Gift size={15} /> Wish lists
             </button>
           )}
+          {me && (
+            <button
+              type="button"
+              className="text organizer"
+              disabled={busy}
+              onClick={() => setPanel("suspects")}
+            >
+              <Search size={15} /> Were the suspects caught?
+            </button>
+          )}
           {me?.admin && (
             <button
               type="button"
@@ -516,7 +529,9 @@ export default function Home() {
               <button className="close" aria-label="Close" onClick={dismiss}>
                 <X />
               </button>
-              {panel === "wishes" && me ? (
+              {panel === "suspects" && me ? (
+                <Suspects me={me} />
+              ) : panel === "wishes" && me ? (
                 <WishList me={me} />
               ) : panel === "admin" && me?.admin ? (
                 <AdminPanel
