@@ -37,6 +37,8 @@ export function WishList({ me }: { me: Me }) {
   const [data, setData] = useState<Wishes | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(true);
+  /** The "greed" pop-up shown after a list is saved. */
+  const [judged, setJudged] = useState(false);
 
   useEffect(() => {
     void call(me).then((r) => {
@@ -56,11 +58,26 @@ export function WishList({ me }: { me: Me }) {
     if (typeof r === "string") return setNote({ ok: false, text: r });
     setData(r);
     setNote({ ok: true, text: "Saved ✓ Your Secret Santa can see these." });
+    setJudged(true);
   }
 
   const theirs = data?.recipient;
   return (
     <div className="admin wishlist">
+      {judged && (
+        <button
+          type="button"
+          className="greed"
+          aria-label="Close"
+          onClick={() => setJudged(false)}
+        >
+          <figure>
+            <img src="/greed.jpg" alt="Disgusted face" />
+            <figcaption>disgusted by your greed</figcaption>
+          </figure>
+          <span>tap to close</span>
+        </button>
+      )}
       <Gift className="gilded" />
       <h2 id="panel-heading">Wish lists</h2>
 
