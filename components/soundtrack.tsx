@@ -108,6 +108,13 @@ export function Soundtrack({
   const audio = useRef<HTMLAudioElement | null>(null);
   const source = useRef<"local" | "youtube" | null>(null);
   const songRef = useRef(song);
+  // Which upload of the current song is playing (index into song.youtube).
+  const attempt = useRef({ id: song.id, index: 0 });
+  const videoFor = useCallback(() => {
+    const s = songRef.current;
+    if (attempt.current.id !== s.id) attempt.current = { id: s.id, index: 0 };
+    return s.youtube[attempt.current.index] ?? s.youtube[0];
+  }, []);
   const mutedRef = useRef(muted);
   const holdRef = useRef(hold);
   const statusRef = useRef(status);
@@ -120,6 +127,21 @@ export function Soundtrack({
     songRef.current = song;
     statusRef.current = status;
   });
+
+  /** YouTube refused this upload: try the song's next one, if any. */
+  const nextUpload = useCallback(
+    (player: YTPlayer) => {
+      const s = songRef.current;
+      if (attempt.current.id !== s.id) attempt.current = { id: s.id, index: 0 };
+      if (attempt.current.index + 1 >= s.youtube.length) {
+        setStatus("unavailable");
+        return;
+      }
+      attempt.current.index += 1;
+      player.loadVideoById(s.youtube[attempt.current.index]);
+    },
+    [setStatus],
+  );
 
   // Brings whichever player is active in line with the mute and hold state.
   const apply = useCallback(() => {
@@ -217,11 +239,13 @@ export function Soundtrack({
       audio.current?.pause();
       source.current = "youtube";
       try {
+        songRef.current = song;
+        attempt.current = { id: song.id, index: 0 };
         const YT = await loadYouTube();
         if (cancelled) return;
         if (yt.current) {
           if (ytReady.current) {
-            yt.current.loadVideoById(song.youtube);
+            yt.current.loadVideoById(videoFor());
             apply();
           }
           return;
@@ -229,7 +253,7 @@ export function Soundtrack({
         const el = document.createElement("div");
         host.current?.appendChild(el);
         yt.current = new YT.Player(el, {
-          videoId: song.youtube,
+          videoId: videoFor(),
           width: 200,
           height: 113,
           playerVars: {
@@ -245,7 +269,7 @@ export function Soundtrack({
           events: {
             onReady: (e) => {
               ytReady.current = true;
-              const want = songRef.current.youtube;
+              const want = videoFor();
               if (e.target.getVideoData?.()?.video_id !== want)
                 e.target.loadVideoById(want);
               if (source.current === "youtube") apply();
@@ -265,7 +289,9 @@ export function Soundtrack({
                 );
               }
             },
-            onError: () => setStatus("unavailable"),
+            // 2 bad id, 5 can't play in this browser, 100 removed,
+            // 101/150 the uploader blocks other sites: try the next upload.
+            onError: (e) => nextUpload(e.target),
           },
         });
       } catch {
@@ -275,7 +301,7 @@ export function Soundtrack({
     return () => {
       cancelled = true;
     };
-  }, [song.id, song.youtube, apply, setStatus]);
+  }, [song, apply, setStatus, videoFor, nextUpload]);
 
   const note = muted
     ? "Muted · " + song.artist

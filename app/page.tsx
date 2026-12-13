@@ -539,7 +539,7 @@ export default function Home() {
                     <p key={t.id}>
                       <b>{t.artist} · </b>
                       <a
-                        href={"https://www.youtube.com/watch?v=" + t.youtube}
+                        href={"https://www.youtube.com/watch?v=" + t.youtube[0]}
                         target="_blank"
                         rel="noreferrer"
                       >

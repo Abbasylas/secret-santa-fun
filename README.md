@@ -104,7 +104,7 @@ The server picks a random derangement (nobody draws themselves) with cryptograph
 
 ## Music
 
-The chosen artist's song plays automatically through a hidden YouTube player and loops. The pill at the bottom left mutes and unmutes it. Browsers block sound until the visitor taps the page, so the song starts silently and the sound comes on at the first tap.
+The chosen artist's song plays automatically through a hidden YouTube player and loops. Each song in `lib/themes.ts` has a list of YouTube uploads, best first: some uploads (often VEVO ones) are blocked from playing on other sites in some countries, so when YouTube refuses one the player moves on to the next. The pill at the bottom left mutes and unmutes it. Browsers block sound until the visitor taps the page, so the song starts silently and the sound comes on at the first tap.
 
 For the most reliable playback (especially on iPhones), put `sleep.mp3`, `pilots.mp3` and `tate.mp3` in `public/music`. A file there is used instead of YouTube.
 
