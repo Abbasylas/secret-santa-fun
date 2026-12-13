@@ -22,6 +22,22 @@ export type KV = {
   hdel(key: string, field: string): Promise<void>;
 };
 
+/**
+ * HGETALL answers as a flat list [field, value, field, value, …] from
+ * Upstash's REST API and most Redis clients, or as an object from others.
+ * Either way, return { field: value }.
+ */
+export function toHash(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (Array.isArray(v)) {
+    for (let i = 0; i + 1 < v.length; i += 2)
+      out[String(v[i])] = String(v[i + 1]);
+  } else if (v && typeof v === "object") {
+    for (const [k, x] of Object.entries(v)) out[k] = String(x);
+  }
+  return out;
+}
+
 const env = process.env;
 const names = Object.keys(env).sort((a, b) => a.length - b.length);
 
@@ -54,7 +70,7 @@ function upstash(url: string, token: string): KV {
       else await r.set(key, value);
     },
     async hgetall(key) {
-      return (await r.hgetall<Record<string, string>>(key)) ?? {};
+      return toHash(await r.hgetall(key));
     },
     async hset(key, field, value) {
       await r.hset(key, { [field]: value });
@@ -92,21 +108,7 @@ function tcp(url: string): KV {
       await send(nx ? ["SET", key, value, "NX"] : ["SET", key, value]);
     },
     async hgetall(key) {
-      const v = await send(["HGETALL", key]);
-      if (Array.isArray(v)) {
-        const out: Record<string, string> = {};
-        for (let i = 0; i + 1 < v.length; i += 2)
-          out[String(v[i])] = String(v[i + 1]);
-        return out;
-      }
-      if (v && typeof v === "object")
-        return Object.fromEntries(
-          Object.entries(v as unknown as Record<string, unknown>).map(([k, x]) => [
-            k,
-            String(x),
-          ]),
-        );
-      return {};
+      return toHash(await send(["HGETALL", key]));
     },
     async hset(key, field, value) {
       await send(["HSET", key, field, value]);
