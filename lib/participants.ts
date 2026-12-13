@@ -27,6 +27,8 @@ export const participants: Participant[] = [
   { name: "Jana", code: "Therapy Is Bad", note: "I hope you get youness" },
   { name: "Sophia", code: "Scissor Me Please", note: "If you get me id accept head as a gift" },
   { name: "Abbas", code: "Goat", admin: true },
+  { name: "Yasmina", code: "Jasmine Tea" },
+  { name: "Bashir", code: "Bashir Bells" },
   {
     name: "Sally",
     code: "Sallymonella",
