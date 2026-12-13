@@ -308,6 +308,22 @@ export async function saveWishes(name: string, text: string) {
   });
 }
 
+/** Deletes a person's wish list. */
+export async function deleteWishes(name: string) {
+  if (redis) {
+    await redis.hdel(wishesKey, name);
+    return;
+  }
+  await locked(async () => {
+    const all = await readWishesFile();
+    delete all[name];
+    await fs.mkdir(path.dirname(wishesFile), { recursive: true });
+    const temp = wishesFile + "." + process.pid + ".tmp";
+    await fs.writeFile(temp, JSON.stringify(all, null, 2));
+    await fs.rename(temp, wishesFile);
+  });
+}
+
 /** Checks that storage can be reached (for /api/health). */
 export async function ping() {
   if (redis) await redis.get("santa:ping");

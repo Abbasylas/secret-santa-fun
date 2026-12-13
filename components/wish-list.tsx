@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Gift } from "lucide-react";
+import { Gift, Trash2 } from "lucide-react";
 import type { Me } from "@/components/welcome-gate";
 import { budget } from "@/lib/budget";
 import { Jumpscare, primeScream } from "@/components/jumpscare";
@@ -15,12 +15,16 @@ type Wishes = {
   recipient: { name: string; text: string } | null;
 };
 
-async function call(me: Me, text?: string): Promise<Wishes | string> {
+async function call(
+  me: Me,
+  text?: string,
+  remove = false,
+): Promise<Wishes | string> {
   try {
     const res = await fetch("/api/wishes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: me.code, text }),
+      body: JSON.stringify({ code: me.code, text, delete: remove || undefined }),
     });
     const body = (await res.json()) as Wishes & { error?: string };
     if (!res.ok) return body.error ?? "That didn’t work.";
@@ -41,12 +45,11 @@ export function WishList({ me }: { me: Me }) {
   const [busy, setBusy] = useState(true);
   /** The "greed" pop-up shown after a list is saved. */
   const [judged, setJudged] = useState(false);
-  /** The jumpscare that comes first. */
+  /** Or, half the time, the jumpscare. */
   const [scared, setScared] = useState(false);
-  const afterScare = useCallback(() => {
-    setScared(false);
-    setJudged(true);
-  }, []);
+  const afterScare = useCallback(() => setScared(false), []);
+  /** After a save or delete: a 50/50 chance of either surprise. */
+  const surprise = () => (Math.random() < 0.5 ? setScared : setJudged)(true);
 
   useEffect(() => {
     void call(me).then((r) => {
@@ -68,13 +71,32 @@ export function WishList({ me }: { me: Me }) {
     setData(r);
     setText(r.mine);
     setNote({ ok: true, text: "Saved ✓ Your Secret Santa can see this." });
-    setScared(true);
+    surprise();
+  }
+
+  async function remove() {
+    if (!window.confirm("Delete your wish list?")) return;
+    primeScream();
+    setBusy(true);
+    setNote(null);
+    const r = await call(me, undefined, true);
+    setBusy(false);
+    if (typeof r === "string") return setNote({ ok: false, text: r });
+    setData(r);
+    setText(r.mine);
+    setNote({ ok: true, text: "Deleted. You can write a new list any time." });
+    surprise();
   }
 
   const theirs = data?.recipient;
   return (
     <div className="admin wishlist">
-      {scared && <Jumpscare onDone={afterScare} />}
+      {scared && (
+        <Jumpscare
+          caption="how many more times are you going to change your mind."
+          onDone={afterScare}
+        />
+      )}
       {judged && (
         <button
           type="button"
@@ -107,9 +129,21 @@ export function WishList({ me }: { me: Me }) {
         <span className="count">
           {text.length} / {LIMIT}
         </span>
-        <button type="submit" disabled={busy || !text.trim()}>
-          Save my list
-        </button>
+        <div className="actions">
+          <button type="submit" disabled={busy || !text.trim()}>
+            Save my list
+          </button>
+          {data?.mine && (
+            <button
+              type="button"
+              className="delete"
+              onClick={remove}
+              disabled={busy}
+            >
+              <Trash2 size={16} /> Delete
+            </button>
+          )}
+        </div>
         {note && (
           <p
             className={"rowNote " + (note.ok ? "ok" : "bad")}

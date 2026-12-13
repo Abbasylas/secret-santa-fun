@@ -3,10 +3,10 @@
 import { useEffect, useRef } from "react";
 
 /*
- * A jumpscare: a full-screen face that lunges at the viewer with a scream.
- * Browsers only allow sound that starts from a tap, so primeScream() is
- * called right when the Save button is tapped, and the scream plays from
- * that same audio context when the face appears.
+ * A jumpscare: a face fills the screen with a sudden hit, a slow distorted
+ * laugh and a shriek. Browsers only allow sound that starts from a tap, so
+ * primeScream() is called right when a button is tapped, and the sound plays
+ * from that same audio context when the face appears.
  */
 let ctx: AudioContext | null = null;
 
@@ -21,63 +21,136 @@ export function primeScream() {
   } catch {}
 }
 
-function scream() {
-  if (!ctx) return;
-  const t = ctx.currentTime;
-  const out = ctx.createGain();
-  out.gain.setValueAtTime(0.0001, t);
-  out.gain.exponentialRampToValueAtTime(0.9, t + 0.02);
-  out.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-  const shaper = ctx.createWaveShaper();
-  const curve = new Float32Array(1024);
+function distortion(a: AudioContext, amount: number) {
+  const shaper = a.createWaveShaper();
+  const curve = new Float32Array(2048);
   for (let i = 0; i < curve.length; i++) {
     const x = (i / curve.length) * 2 - 1;
-    curve[i] = Math.tanh(x * 6);
+    curve[i] = Math.tanh(x * amount);
   }
   shaper.curve = curve;
-  shaper.connect(out).connect(ctx.destination);
-
-  // Shrieking voices sliding down
-  for (const [from, to, type] of [
-    [1400, 260, "sawtooth"],
-    [1460, 240, "sawtooth"],
-    [700, 90, "square"],
-  ] as const) {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + 1.5);
-    const wobble = ctx.createOscillator();
-    const depth = ctx.createGain();
-    wobble.frequency.value = 23;
-    depth.gain.value = from * 0.04;
-    wobble.connect(depth).connect(o.frequency);
-    const g = ctx.createGain();
-    g.gain.value = 0.25;
-    o.connect(g).connect(shaper);
-    o.start(t);
-    wobble.start(t);
-    o.stop(t + 1.6);
-    wobble.stop(t + 1.6);
-  }
-
-  // A burst of static
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-  const band = ctx.createBiquadFilter();
-  band.type = "bandpass";
-  band.frequency.value = 1800;
-  band.Q.value = 0.7;
-  const ng = ctx.createGain();
-  ng.gain.value = 0.5;
-  noise.connect(band).connect(ng).connect(out);
-  noise.start(t);
+  return shaper;
 }
 
-export function Jumpscare({ onDone }: { onDone: () => void }) {
+function noiseBuffer(a: AudioContext, seconds: number) {
+  const buffer = a.createBuffer(1, a.sampleRate * seconds, a.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buffer;
+}
+
+function scream() {
+  const a = ctx;
+  if (!a) return;
+  const t = a.currentTime;
+  const out = a.createGain();
+  out.gain.value = 0.9;
+  // A little echo, like a laugh in an empty hallway
+  const echo = a.createDelay();
+  echo.delayTime.value = 0.23;
+  const feedback = a.createGain();
+  feedback.gain.value = 0.35;
+  out.connect(a.destination);
+  out.connect(echo).connect(feedback).connect(echo);
+  echo.connect(a.destination);
+
+  // 1. The hit: a deep boom with a burst of static
+  const boom = a.createOscillator();
+  boom.type = "sine";
+  boom.frequency.setValueAtTime(120, t);
+  boom.frequency.exponentialRampToValueAtTime(32, t + 0.6);
+  const boomGain = a.createGain();
+  boomGain.gain.setValueAtTime(1, t);
+  boomGain.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+  boom.connect(boomGain).connect(out);
+  boom.start(t);
+  boom.stop(t + 0.75);
+  const hiss = a.createBufferSource();
+  hiss.buffer = noiseBuffer(a, 0.5);
+  const hissGain = a.createGain();
+  hissGain.gain.setValueAtTime(0.7, t);
+  hissGain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+  hiss.connect(hissGain).connect(out);
+  hiss.start(t);
+
+  // 2. The laugh: "ha… ha… ha…", deep, slowing down, voiced through
+  // two vowel resonances and roughened.
+  const voice = a.createOscillator();
+  voice.type = "sawtooth";
+  const throat = a.createGain();
+  throat.gain.value = 0;
+  const f1 = a.createBiquadFilter();
+  f1.type = "bandpass";
+  f1.frequency.value = 750;
+  f1.Q.value = 5;
+  const f2 = a.createBiquadFilter();
+  f2.type = "bandpass";
+  f2.frequency.value = 1150;
+  f2.Q.value = 6;
+  const rough = distortion(a, 3);
+  const laughOut = a.createGain();
+  laughOut.gain.value = 1.6;
+  voice.connect(throat);
+  throat.connect(f1).connect(rough);
+  throat.connect(f2).connect(rough);
+  rough.connect(laughOut).connect(out);
+  const shake = a.createOscillator();
+  const shakeDepth = a.createGain();
+  shake.frequency.value = 7;
+  shakeDepth.gain.value = 6;
+  shake.connect(shakeDepth).connect(voice.frequency);
+
+  let at = t + 0.35;
+  let gap = 0.2;
+  for (let i = 0; i < 9; i++) {
+    const pitch = 170 - i * 9;
+    voice.frequency.setValueAtTime(pitch * 1.15, at);
+    voice.frequency.exponentialRampToValueAtTime(pitch * 0.8, at + gap * 0.8);
+    throat.gain.setValueAtTime(0.0001, at);
+    throat.gain.exponentialRampToValueAtTime(0.9, at + 0.025);
+    throat.gain.exponentialRampToValueAtTime(0.0001, at + gap * 0.75);
+    at += gap;
+    gap *= 1.09;
+  }
+  voice.start(t);
+  shake.start(t);
+  voice.stop(at + 0.2);
+  shake.stop(at + 0.2);
+
+  // 3. The shriek at the end
+  const shriekAt = at - 0.1;
+  const shriekGain = a.createGain();
+  shriekGain.gain.setValueAtTime(0.0001, shriekAt);
+  shriekGain.gain.exponentialRampToValueAtTime(0.35, shriekAt + 0.05);
+  shriekGain.gain.exponentialRampToValueAtTime(0.0001, shriekAt + 1.1);
+  const harsh = distortion(a, 8);
+  harsh.connect(shriekGain).connect(out);
+  for (const [from, to] of [
+    [1300, 500],
+    [1360, 470],
+  ]) {
+    const o = a.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(from, shriekAt);
+    o.frequency.exponentialRampToValueAtTime(to, shriekAt + 1.1);
+    const g = a.createGain();
+    g.gain.value = 0.4;
+    o.connect(g).connect(harsh);
+    o.start(shriekAt);
+    o.stop(shriekAt + 1.15);
+  }
+}
+
+/** How long the face stays before closing by itself. */
+const SHOW_MS = 4200;
+
+export function Jumpscare({
+  caption,
+  onDone,
+}: {
+  caption: string;
+  onDone: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -87,7 +160,7 @@ export function Jumpscare({ onDone }: { onDone: () => void }) {
     try {
       navigator.vibrate?.([400, 80, 400]);
     } catch {}
-    const timer = setTimeout(onDone, 2200);
+    const timer = setTimeout(onDone, SHOW_MS);
     return () => {
       clearTimeout(timer);
       dialog?.close();
@@ -98,72 +171,15 @@ export function Jumpscare({ onDone }: { onDone: () => void }) {
     <dialog
       ref={ref}
       className="jumpscare"
-      aria-label="Boo"
+      aria-label={caption}
       onCancel={(e) => {
         e.preventDefault();
         onDone();
       }}
       onClick={onDone}
     >
-      <svg viewBox="0 0 200 260" aria-hidden="true">
-        <defs>
-          <radialGradient id="skin" cx="50%" cy="38%" r="65%">
-            <stop offset="0" stopColor="#e9e4d8" />
-            <stop offset="0.6" stopColor="#a9a293" />
-            <stop offset="1" stopColor="#2b2622" />
-          </radialGradient>
-          <radialGradient id="pupil" r="50%">
-            <stop offset="0" stopColor="#fff2c0" />
-            <stop offset="0.35" stopColor="#ff2a1a" />
-            <stop offset="1" stopColor="#ff2a1a00" />
-          </radialGradient>
-          <filter id="rough">
-            <feTurbulence baseFrequency="0.9" numOctaves="2" seed="7" />
-            <feColorMatrix
-              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 1.1"
-            />
-            <feComposite in2="SourceGraphic" operator="in" />
-            <feBlend in="SourceGraphic" mode="multiply" />
-          </filter>
-        </defs>
-        {/* Head */}
-        <path
-          d="M100 6C46 6 22 58 26 118c3 48 20 92 44 118 12 13 48 13 60 0 24-26 41-70 44-118C178 58 154 6 100 6Z"
-          fill="url(#skin)"
-          filter="url(#rough)"
-        />
-        {/* Cracks */}
-        <path
-          d="M70 20l8 22-6 14 10 16M140 28l-10 18 8 10-6 20M100 8l-3 20 5 8"
-          stroke="#3a1410"
-          strokeWidth="1.4"
-          fill="none"
-          opacity="0.75"
-        />
-        {/* Hollow eyes */}
-        <ellipse cx="68" cy="104" rx="25" ry="32" fill="#050303" />
-        <ellipse cx="132" cy="104" rx="25" ry="32" fill="#050303" />
-        <circle className="pupil" cx="70" cy="108" r="9" fill="url(#pupil)" />
-        <circle className="pupil" cx="130" cy="108" r="9" fill="url(#pupil)" />
-        {/* Bleeding */}
-        <path
-          d="M58 134c-2 18 4 30 1 46 4-10 6-22 5-40M140 134c3 22-3 34 2 54 3-14 4-30 2-50"
-          fill="#7a0b06"
-        />
-        {/* Gaping mouth */}
-        <path
-          d="M74 170c4-14 48-14 52 0 6 22-4 62-26 66-22-4-32-44-26-66Z"
-          fill="#050303"
-        />
-        <path
-          d="M78 172l6 12 5-13 6 14 5-15 5 15 6-14 5 13 6-12M80 224l6-12 6 14 8-16 8 16 6-14 6 12"
-          fill="none"
-          stroke="#d9d2bf"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <p>I SEE WHAT YOU WANT</p>
+      <img src="/scare.jpg" alt="" />
+      <p>{caption}</p>
     </dialog>
   );
 }
