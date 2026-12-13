@@ -1653,3 +1653,37 @@ dialog.open {
   opacity: 0.45;
   cursor: default;
 }
+
+/* Wish lists (reuse the organizer panel's form look) */
+.wishlist .private {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.wishlist .theirs {
+  margin: 14px 0 4px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #d8b56a55;
+  background: #ffffff0b;
+  text-align: left;
+}
+.wishlist .theirs h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: var(--gold);
+}
+.wishlist .theirs p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.wishlist .theirs ol {
+  display: block;
+  margin: 0;
+  padding-left: 1.3em;
+}
+.wishlist .theirs li {
+  display: list-item;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}

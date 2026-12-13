@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   if (!body || typeof body.code !== "string")
     return fail("Enter your secret code first.");
   try {
-    const { roster, group, valid } = await getRoster();
+    const { roster, group, valid, allowed } = await getRoster();
     if (!valid) return setup();
     const exchangeId = await currentEvent();
     if (body.event !== exchangeId)
@@ -59,7 +59,13 @@ export async function POST(request: Request) {
     if (!giver) return fail("That code doesn’t match anyone.", 403);
     // The round is fixed on the first draw, so drawing again with the same
     // code always shows the same match.
-    const match = await claim(exchangeId, group, roster.length, giver.index);
+    const match = await claim(
+      exchangeId,
+      group,
+      roster.length,
+      giver.index,
+      allowed,
+    );
     if (match.roster !== group) return setup();
     return reply({ recipient: roster[match.recipient] });
   } catch {

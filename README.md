@@ -82,6 +82,20 @@ Adding or removing someone after people have drawn changes who can be matched, s
 
 Code changes, added people and the current round are stored in Redis (`santa:codes`, `santa:extra`, `santa:event`), or in `data/settings.json` locally.
 
+## Wish lists
+
+After logging in, anyone can tap **Wish lists** to write up to 3 gift ideas.
+Each person only ever sees their own list and, once they've drawn, the list
+of the one person they're buying for (`/api/wishes`). Lists are kept across
+new rounds.
+
+## Draw rules
+
+A person in `lib/participants.ts` can have `only: [...names]`: they will only
+ever draw one of those people (names not on the list yet are ignored). Sally
+uses this. Changing a rule only affects rounds that haven't started, so start
+a new round after changing one.
+
 ## Set up a real exchange
 
 Edit `lib/participants.ts`:

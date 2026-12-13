@@ -22,6 +22,7 @@ export type Round = {
   claims: Record<string, string>;
 };
 type Plan = Omit<Round, "claims">;
+type Allowed = (giver: number, recipient: number) => boolean;
 
 const redis = kv;
 const missing =
@@ -51,10 +52,11 @@ async function redisClaim(
   roster: string,
   size: number,
   giver: number,
+  allowed: Allowed,
 ) {
   await redis!.set(
     roundKey(event),
-    JSON.stringify({ roster, assignments: shuffle(size) }),
+    JSON.stringify({ roster, assignments: shuffle(size, allowed) }),
     true,
   );
   const plan = parse<Plan>(await redis!.get(roundKey(event)));
@@ -103,12 +105,18 @@ async function write(data: Record<string, Round>) {
   await fs.rename(temp, file);
 }
 
-function fileClaim(event: string, roster: string, size: number, giver: number) {
+function fileClaim(
+  event: string,
+  roster: string,
+  size: number,
+  giver: number,
+  allowed: Allowed,
+) {
   return locked(async () => {
     const data = await read();
     const round = (data[event] ??= {
       roster,
-      assignments: shuffle(size),
+      assignments: shuffle(size, allowed),
       claims: {},
     });
     if (round.roster === roster && !round.claims[giver]) {
@@ -234,10 +242,56 @@ export function claim(
   roster: string,
   size: number,
   giver: number,
+  allowed: Allowed,
 ) {
   return redis
-    ? redisClaim(event, roster, size, giver)
-    : fileClaim(event, roster, size, giver);
+    ? redisClaim(event, roster, size, giver, allowed)
+    : fileClaim(event, roster, size, giver, allowed);
+}
+
+/* ---------- Wish lists: up to 3 gift ideas per person ---------- */
+
+const wishesKey = "santa:wishes";
+const wishesFile = path.join(process.cwd(), "data", "wishes.json");
+
+async function readWishesFile(): Promise<Record<string, string[]>> {
+  noDisk();
+  try {
+    return JSON.parse(await fs.readFile(wishesFile, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+const asList = (text: string | null | undefined) => {
+  try {
+    const v = JSON.parse(text ?? "[]");
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+
+/** A person's gift ideas (an empty list when they haven't written any). */
+export async function getWishes(name: string): Promise<string[]> {
+  if (redis) return asList((await redis.hgetall(wishesKey))[name]);
+  return locked(async () => (await readWishesFile())[name] ?? []);
+}
+
+export async function saveWishes(name: string, gifts: string[]) {
+  if (redis) {
+    await redis.hset(wishesKey, name, JSON.stringify(gifts));
+    return;
+  }
+  await locked(async () => {
+    const all = await readWishesFile();
+    all[name] = gifts;
+    await fs.mkdir(path.dirname(wishesFile), { recursive: true });
+    const temp = wishesFile + "." + process.pid + ".tmp";
+    await fs.writeFile(temp, JSON.stringify(all, null, 2));
+    await fs.rename(temp, wishesFile);
+  });
 }
 
 /** Checks that storage can be reached (for /api/health). */

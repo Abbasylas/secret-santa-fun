@@ -33,6 +33,7 @@ import {
   type Me,
 } from "@/components/welcome-gate";
 import { AdminPanel } from "@/components/admin-panel";
+import { WishList } from "@/components/wish-list";
 
 type Roster = { name: string; done: boolean }[];
 type State = {
@@ -45,6 +46,7 @@ type Panel =
   | "list"
   | "credits"
   | "admin"
+  | "wishes"
   | "folded"
   | "open"
   | null;
@@ -414,6 +416,16 @@ export default function Home() {
               Not {me.name}? Use another code
             </button>
           )}
+          {me && (
+            <button
+              type="button"
+              className="text organizer"
+              disabled={busy}
+              onClick={() => setPanel("wishes")}
+            >
+              <Gift size={15} /> Wish lists
+            </button>
+          )}
           {me?.admin && (
             <button
               type="button"
@@ -476,6 +488,12 @@ export default function Home() {
               <p id="panel-heading">You’re Secret Santa for</p>
               <h2 dir="auto">{recipient}</h2>
               <span>Keep it a secret until Christmas!</span>
+              <button
+                className="text organizer"
+                onClick={() => setPanel("wishes")}
+              >
+                <Gift size={15} /> See their wish list
+              </button>
               <Star />
             </div>
             <button className="primary" data-focus onClick={dismiss}>
@@ -488,7 +506,9 @@ export default function Home() {
               <button className="close" aria-label="Close" onClick={dismiss}>
                 <X />
               </button>
-              {panel === "admin" && me?.admin ? (
+              {panel === "wishes" && me ? (
+                <WishList me={me} />
+              ) : panel === "admin" && me?.admin ? (
                 <AdminPanel
                   me={me}
                   onCodeChanged={(code) => {

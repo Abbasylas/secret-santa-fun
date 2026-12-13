@@ -13,6 +13,11 @@ export type Participant = {
   note?: string;
   /** Can start a new round and change everyone's code. */
   admin?: boolean;
+  /**
+   * When set, this person can only draw one of these names (names not on
+   * the list yet are ignored until someone with that name is added).
+   */
+  only?: string[];
 };
 
 export const participants: Participant[] = [
@@ -22,8 +27,12 @@ export const participants: Participant[] = [
   { name: "Jana", code: "Therapy Is Bad", note: "I hope you get youness" },
   { name: "Sophia", code: "Scissor Me Please", note: "If you get me id accept head as a gift" },
   { name: "Abbas", code: "Goat", admin: true },
-  { name: "Baschir", code: "loml", note: "badde yek" },
-  { name: "Sally", code: "Sallymonella", note: "Medical lab???? really????" },
+  {
+    name: "Sally",
+    code: "Sallymonella",
+    note: "Medical lab???? really????",
+    only: ["Koki", "Jana", "Walid", "Hiba", "Sophia", "Yasmina", "Abbas"],
+  },
 ];
 
 // Keep false for a secret exchange. Turning this on adds a second tab

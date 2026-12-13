@@ -22,6 +22,8 @@ export type Person = {
   admin: boolean;
   /** Added from the organizer panel (can be removed there). */
   added: boolean;
+  /** Names this person may draw; empty means anyone. */
+  only: string[];
 };
 
 const base: Person[] = participants.map((p) => ({
@@ -30,6 +32,7 @@ const base: Person[] = participants.map((p) => ({
   note: p.note?.trim() ?? "",
   admin: !!p.admin,
   added: false,
+  only: (p.only ?? []).map(normalizeName),
 }));
 
 export const isBaseName = (name: string) =>
@@ -53,6 +56,7 @@ export async function getPeople(): Promise<Person[]> {
       note,
       admin: false,
       added: true,
+      only: [],
     }));
   return [...base, ...added]
     .map((p) => ({ ...p, code: codes[p.name] ?? p.code }))
@@ -63,12 +67,18 @@ export async function getPeople(): Promise<Person[]> {
 export async function getRoster() {
   const people = await getPeople();
   const roster = people.map((p) => p.name);
+  /** Whether giver may be matched with recipient (positions in roster). */
+  const allowed = (giver: number, recipient: number) => {
+    const only = people[giver].only;
+    return !only.length || only.includes(normalizeName(roster[recipient]));
+  };
   const valid =
+    people.every((_, g) => people.some((_, r) => r !== g && allowed(g, r))) &&
     roster.length >= 2 &&
     people.every((p) => p.name && codeLength(p.code) >= 4) &&
     new Set(roster.map(normalizeName)).size === roster.length &&
     new Set(people.map((p) => normalizeCode(p.code))).size === people.length;
-  return { people, roster, group: JSON.stringify(roster), valid };
+  return { people, roster, group: JSON.stringify(roster), valid, allowed };
 }
 
 /** The round people are drawing in now. */
