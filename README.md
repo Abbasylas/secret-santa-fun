@@ -91,6 +91,11 @@ Each person only ever sees their own list and, once they've drawn, the list
 of the one person they're buying for (`/api/wishes`). Lists are kept across
 new rounds.
 
+People can also tap **Ask for more details** under the wish list of the person
+they're buying for. That person sees an anonymous notice (and a badge on the
+Wish lists button) until they save their list. Only the receiver's name and a
+time are stored, never who asked.
+
 ## Were the suspects caught?
 
 Everyone can guess who their Secret Santa is (not themselves), change or clear

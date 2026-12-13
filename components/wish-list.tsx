@@ -15,14 +15,17 @@ const LIMIT = 5000;
 
 type Wishes = {
   mine: string;
+  /** Someone is waiting for more details from this user (never who). */
+  asked: boolean;
   /** The one person this user buys for, once they've drawn. */
-  recipient: { name: string; text: string } | null;
+  recipient: { name: string; text: string; requested: boolean } | null;
 };
 
 async function call(
   me: Me,
   text?: string,
   remove = false,
+  ask = false,
 ): Promise<Wishes | string> {
   // Give up after 15 seconds so the buttons never stay stuck.
   const stop = new AbortController();
@@ -31,7 +34,12 @@ async function call(
     const res = await fetch("/api/wishes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: me.code, text, delete: remove || undefined }),
+      body: JSON.stringify({
+        code: me.code,
+        text,
+        delete: remove || undefined,
+        ask: ask || undefined,
+      }),
       signal: stop.signal,
       cache: "no-store",
     });
@@ -57,6 +65,9 @@ export function WishList({ me }: { me: Me }) {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [askNote, setAskNote] = useState<{ ok: boolean; text: string } | null>(
+    null,
+  );
   /** The "greed" pop-up shown after a list is saved. */
   const [judged, setJudged] = useState(false);
   /** After a save or delete: the photo, once it has loaded. */
@@ -114,6 +125,24 @@ export function WishList({ me }: { me: Me }) {
     void send(text);
   }
 
+  /** Anonymously asks the person you're buying for to add more details. */
+  async function askMore() {
+    if (busy) return;
+    setBusy(true);
+    setAskNote(null);
+    try {
+      const r = await call(me, undefined, false, true);
+      if (typeof r === "string") return setAskNote({ ok: false, text: r });
+      setData(r);
+      setAskNote({
+        ok: true,
+        text: "Sent ✓ They’ll see that their Secret Santa would like more details, but not who you are.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Delete asks first, in the page itself (some browsers block pop-ups). */
   function remove() {
     if (busy) return;
@@ -144,6 +173,14 @@ export function WishList({ me }: { me: Me }) {
       )}
       <Gift className="gilded" />
       <h2 id="panel-heading">Wish lists</h2>
+
+      {data?.asked && (
+        <p className="asked" role="status">
+          <b>Your Secret Santa would love a few more details.</b> Add sizes,
+          colours, brands or links, then save your list. It stays anonymous:
+          you can’t tell who asked.
+        </p>
+      )}
 
       <form className="add" onSubmit={save} autoComplete="off">
         <h3>Your wish list</h3>
@@ -205,6 +242,28 @@ export function WishList({ me }: { me: Me }) {
               </p>
             ) : (
               <p dir="auto">{theirs.name} hasn’t written anything yet.</p>
+            )}
+            <button
+              type="button"
+              className="askMore"
+              onClick={askMore}
+              disabled={busy || theirs.requested}
+            >
+              {theirs.requested
+                ? "Asked ✓ waiting for more details"
+                : "Ask for more details"}
+            </button>
+            <p className="private">
+              {theirs.name} will see that their Secret Santa would like more
+              details. They won’t see who you are.
+            </p>
+            {askNote && (
+              <p
+                className={"rowNote " + (askNote.ok ? "ok" : "bad")}
+                role={askNote.ok ? "status" : "alert"}
+              >
+                {askNote.text}
+              </p>
             )}
           </>
         )}

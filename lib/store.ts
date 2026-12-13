@@ -324,6 +324,66 @@ export async function deleteWishes(name: string) {
   });
 }
 
+/* ---------- "More details, please": anonymous requests ---------- */
+
+/*
+ * A request is stored against the person who should add details, and only
+ * says that one is waiting (a time). It never records who asked, so nothing
+ * stored can reveal a Secret Santa. It belongs to one round.
+ */
+const asksFile = path.join(process.cwd(), "data", "asks.json");
+const asksKey = (event: string) => `santa:${event}:asks`;
+
+async function readAsksFile(): Promise<Record<string, Record<string, string>>> {
+  noDisk();
+  try {
+    return JSON.parse(await fs.readFile(asksFile, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+async function writeAsksFile(all: Record<string, Record<string, string>>) {
+  await fs.mkdir(path.dirname(asksFile), { recursive: true });
+  const temp = asksFile + "." + process.pid + ".tmp";
+  await fs.writeFile(temp, JSON.stringify(all, null, 2));
+  await fs.rename(temp, asksFile);
+}
+
+/** Whether a request for more details is waiting for this person. */
+export async function hasAsk(event: string, name: string): Promise<boolean> {
+  if (redis) return name in (await redis.hgetall(asksKey(event)));
+  return locked(async () => Boolean((await readAsksFile())[event]?.[name]));
+}
+
+/** Leaves a request for this person (one at a time; asking again does nothing). */
+export async function saveAsk(event: string, name: string) {
+  if (redis) {
+    await redis.hsetnx(asksKey(event), name, new Date().toISOString());
+    return;
+  }
+  await locked(async () => {
+    const all = await readAsksFile();
+    const round = (all[event] ??= {});
+    round[name] ??= new Date().toISOString();
+    await writeAsksFile(all);
+  });
+}
+
+/** Clears the request, once the person has updated their list. */
+export async function clearAsk(event: string, name: string) {
+  if (redis) {
+    await redis.hdel(asksKey(event), name);
+    return;
+  }
+  await locked(async () => {
+    const all = await readAsksFile();
+    if (all[event]) delete all[event][name];
+    await writeAsksFile(all);
+  });
+}
+
 /* ---------- Suspects: who each person thinks their Secret Santa is ---------- */
 
 const guessesFile = path.join(process.cwd(), "data", "guesses.json");

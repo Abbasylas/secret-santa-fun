@@ -102,6 +102,8 @@ export default function Home() {
   const [pendingName, setPendingName] = useState("");
   const [recipients, viewRecipients] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
+  /** Someone is waiting for more details in this person's wish list. */
+  const [asked, setAsked] = useState(false);
   const [recipient, setRecipient] = useState(""),
     [error, setError] = useState(""),
     [offline, setOffline] = useState("");
@@ -173,6 +175,32 @@ export default function Home() {
     // Get the wish list surprise pictures ready as soon as someone logs in.
     if (me) preloadSurprises();
   }, [me]);
+  useEffect(() => {
+    // Look for a request for more wish list details (on login, whenever a
+    // panel closes, and every 20 seconds while the page is open).
+    if (!me || panel) return;
+    let alive = true;
+    const check = async () => {
+      try {
+        const res = await fetch("/api/wishes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: me.code }),
+          cache: "no-store",
+        });
+        const body = (await res.json()) as { asked?: boolean };
+        if (alive && res.ok) setAsked(Boolean(body.asked));
+      } catch {}
+    };
+    void check();
+    const tick = setInterval(() => {
+      if (!document.hidden) void check();
+    }, 20000);
+    return () => {
+      alive = false;
+      clearInterval(tick);
+    };
+  }, [me, panel]);
   useEffect(() => {
     if (panel) {
       if (!dialog.current?.open) dialog.current?.showModal();
@@ -436,6 +464,7 @@ export default function Home() {
               onClick={() => setPanel("wishes")}
             >
               <Gift size={15} /> Wish lists
+              {asked && <span className="badge">1 request</span>}
             </button>
           )}
           {me && (

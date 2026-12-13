@@ -1903,3 +1903,50 @@ dialog.open {
 .caught button {
   touch-action: manipulation;
 }
+
+/* Anonymous "more details" requests */
+.wishlist .asked {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d8b56a99;
+  background: #d8b56a24;
+  color: #f6e7c1;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  text-align: left;
+}
+.wishlist .asked b {
+  color: var(--gold);
+}
+.wishlist .askMore {
+  margin-top: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #d8b56a88;
+  background: #d8b56a1f;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wishlist .askMore:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.wishlist .theirs .private {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.organizer .badge {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a1206;
+  font-size: 0.72rem;
+  font-weight: 700;
+}

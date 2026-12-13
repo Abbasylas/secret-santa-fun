@@ -1,8 +1,11 @@
 import { currentEvent, findByCode, getRoster } from "@/lib/roster";
 import {
+  clearAsk,
   deleteWishes,
   getRound,
   getWishes,
+  hasAsk,
+  saveAsk,
   saveWishes,
   wishText,
 } from "@/lib/store";
@@ -19,6 +22,8 @@ type WishBody = {
   gifts?: unknown;
   /** true deletes the person's own list */
   delete?: unknown;
+  /** true asks the person this one is buying for to add more details */
+  ask?: unknown;
 };
 
 const reply = (value: unknown, status = 200) =>
@@ -32,6 +37,11 @@ const fail = (error: string, status = 400) => reply({ error }, status);
  * The person whose code is sent sees their own wish list and, once they
  * have drawn, the list of the one person they're buying for. Nobody else's.
  * Sending text saves that person's own list first; delete: true removes it.
+ *
+ * ask: true leaves an anonymous request for more details with the person
+ * they are buying for. The recipient is worked out here, never sent by the
+ * page, and the request doesn't record who asked, so the receiver only
+ * learns that their Secret Santa wants more, not who that is.
  */
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
@@ -57,17 +67,35 @@ export async function POST(request: Request) {
       if (text.length > WISH_LIMIT)
         return fail(`Keep it under ${WISH_LIMIT} characters.`);
       await saveWishes(me.name, text);
+      // They've added details, so any request waiting for them is answered.
+      await clearAsk(await currentEvent(), me.name);
     }
 
+    const event = await currentEvent();
     const mine = await getWishes(me.name);
     const { roster, group } = await getRoster();
-    const round = await getRound(await currentEvent());
-    let recipient: { name: string; text: string } | null = null;
-    if (round && round.roster === group && round.claims[me.index]) {
-      const name = roster[round.assignments[me.index]];
-      recipient = { name, text: await getWishes(name) };
+    const round = await getRound(event);
+    let target: string | null = null;
+    if (round && round.roster === group && round.claims[me.index])
+      target = roster[round.assignments[me.index]];
+
+    if (body.ask === true) {
+      if (!target) return fail("Draw a name first.");
+      await saveAsk(event, target);
     }
-    return reply({ mine, recipient });
+
+    return reply({
+      mine,
+      // Someone is waiting for more details from this person (not who).
+      asked: await hasAsk(event, me.name),
+      recipient: target
+        ? {
+            name: target,
+            text: await getWishes(target),
+            requested: await hasAsk(event, target),
+          }
+        : null,
+    });
   } catch {
     return fail("The jar is unavailable. Please try again in a moment.", 503);
   }
