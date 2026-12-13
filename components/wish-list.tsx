@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Gift } from "lucide-react";
 import type { Me } from "@/components/welcome-gate";
+import { budget } from "@/lib/budget";
 
 type Wishes = {
   mine: string[];
@@ -94,6 +95,8 @@ export function WishList({ me }: { me: Me }) {
           Only the person who draws you can see this list.
         </p>
       </form>
+
+      <p className="budget">{budget.note}</p>
 
       <section className="theirs">
         {!data ? (

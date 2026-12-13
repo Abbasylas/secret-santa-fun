@@ -34,6 +34,7 @@ import {
 } from "@/components/welcome-gate";
 import { AdminPanel } from "@/components/admin-panel";
 import { WishList } from "@/components/wish-list";
+import { budget } from "@/lib/budget";
 
 type Roster = { name: string; done: boolean }[];
 type State = {
@@ -411,6 +412,9 @@ export default function Home() {
               </>
             )}
           </div>
+          <p className="budget">
+            <b>{budget.short}</b> · spending less is totally normal
+          </p>
           {me && (
             <button type="button" className="text switch" onClick={switchPerson}>
               Not {me.name}? Use another code
@@ -488,6 +492,7 @@ export default function Home() {
               <p id="panel-heading">You’re Secret Santa for</p>
               <h2 dir="auto">{recipient}</h2>
               <span>Keep it a secret until Christmas!</span>
+              <span className="budget">{budget.note}</span>
               <button
                 className="text organizer"
                 onClick={() => setPanel("wishes")}

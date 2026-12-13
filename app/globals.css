@@ -1687,3 +1687,38 @@ dialog.open {
   margin: 4px 0;
   overflow-wrap: anywhere;
 }
+
+/* Gift budget note */
+.budget {
+  margin: 6px auto 0;
+  max-width: 34ch;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #e0e0e4;
+  text-align: center;
+}
+.budget b {
+  color: var(--gold);
+  font-weight: 700;
+}
+.paper .budget {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  opacity: 0.85;
+  color: inherit;
+}
+.wishlist .budget {
+  max-width: none;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #d8b56a1a;
+  color: #f1dfb6;
+  text-align: left;
+}
+.paper .organizer,
+.paper .organizer svg {
+  color: #8a1f24;
+  font-weight: 600;
+}
