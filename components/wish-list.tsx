@@ -5,18 +5,21 @@ import { Gift } from "lucide-react";
 import type { Me } from "@/components/welcome-gate";
 import { budget } from "@/lib/budget";
 
+/** Same limit as the server (app/api/wishes/route.ts). */
+const LIMIT = 5000;
+
 type Wishes = {
-  mine: string[];
+  mine: string;
   /** The one person this user buys for, once they've drawn. */
-  recipient: { name: string; gifts: string[] } | null;
+  recipient: { name: string; text: string } | null;
 };
 
-async function call(me: Me, gifts?: string[]): Promise<Wishes | string> {
+async function call(me: Me, text?: string): Promise<Wishes | string> {
   try {
     const res = await fetch("/api/wishes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: me.code, gifts }),
+      body: JSON.stringify({ code: me.code, text }),
     });
     const body = (await res.json()) as Wishes & { error?: string };
     if (!res.ok) return body.error ?? "That didn’t work.";
@@ -26,14 +29,12 @@ async function call(me: Me, gifts?: string[]): Promise<Wishes | string> {
   }
 }
 
-const blank = ["", "", ""];
-
 /**
- * Each person writes up to 3 gift ideas, and sees only the ideas of the
- * person they drew.
+ * Each person writes their wish list in their own words, and sees only the
+ * list of the person they drew.
  */
 export function WishList({ me }: { me: Me }) {
-  const [gifts, setGifts] = useState(blank);
+  const [text, setText] = useState("");
   const [data, setData] = useState<Wishes | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(true);
@@ -45,7 +46,7 @@ export function WishList({ me }: { me: Me }) {
       setBusy(false);
       if (typeof r === "string") return setNote({ ok: false, text: r });
       setData(r);
-      setGifts(blank.map((_, i) => r.mine[i] ?? ""));
+      setText(r.mine);
     });
   }, [me]);
 
@@ -53,11 +54,12 @@ export function WishList({ me }: { me: Me }) {
     e.preventDefault();
     setBusy(true);
     setNote(null);
-    const r = await call(me, gifts);
+    const r = await call(me, text);
     setBusy(false);
     if (typeof r === "string") return setNote({ ok: false, text: r });
     setData(r);
-    setNote({ ok: true, text: "Saved ✓ Your Secret Santa can see these." });
+    setText(r.mine);
+    setNote({ ok: true, text: "Saved ✓ Your Secret Santa can see this." });
     setJudged(true);
   }
 
@@ -82,22 +84,21 @@ export function WishList({ me }: { me: Me }) {
       <h2 id="panel-heading">Wish lists</h2>
 
       <form className="add" onSubmit={save} autoComplete="off">
-        <h3>Your 3 gift ideas</h3>
-        {gifts.map((g, i) => (
-          <input
-            key={i}
-            value={g}
-            onChange={(e) =>
-              setGifts(gifts.map((x, j) => (j === i ? e.target.value : x)))
-            }
-            placeholder={`Gift idea ${i + 1}`}
-            aria-label={`Gift idea ${i + 1}`}
-            maxLength={120}
-            disabled={busy}
-            dir="auto"
-          />
-        ))}
-        <button type="submit" disabled={busy || !gifts.some((g) => g.trim())}>
+        <h3>Your wish list</h3>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="What would you love to get? Gift ideas, sizes, favourite colours, things you definitely don’t want… write as much as you like."
+          aria-label="Your wish list"
+          maxLength={LIMIT}
+          rows={7}
+          disabled={busy}
+          dir="auto"
+        />
+        <span className="count">
+          {text.length} / {LIMIT}
+        </span>
+        <button type="submit" disabled={busy || !text.trim()}>
           Save my list
         </button>
         {note && (
@@ -109,7 +110,8 @@ export function WishList({ me }: { me: Me }) {
           </p>
         )}
         <p className="private">
-          Only the person who draws you can see this list.
+          Only the person who draws you can see this list. You can change it any
+          time.
         </p>
       </form>
 
@@ -123,16 +125,12 @@ export function WishList({ me }: { me: Me }) {
         ) : (
           <>
             <h3 dir="auto">{theirs.name}’s wish list</h3>
-            {theirs.gifts.length ? (
-              <ol>
-                {theirs.gifts.map((g, i) => (
-                  <li key={i} dir="auto">
-                    {g}
-                  </li>
-                ))}
-              </ol>
+            {theirs.text ? (
+              <p className="wishText" dir="auto">
+                {theirs.text}
+              </p>
             ) : (
-              <p dir="auto">{theirs.name} hasn’t written any ideas yet.</p>
+              <p dir="auto">{theirs.name} hasn’t written anything yet.</p>
             )}
           </>
         )}

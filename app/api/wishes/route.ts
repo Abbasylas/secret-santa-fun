@@ -1,14 +1,13 @@
 import { currentEvent, findByCode, getRoster } from "@/lib/roster";
-import { getRound, getWishes, saveWishes } from "@/lib/store";
+import { getRound, getWishes, saveWishes, wishText } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** How many gift ideas each person can write, and how long each can be. */
-const COUNT = 3;
-const LENGTH = 120;
+/** How long a wish list can be: plenty of room to be expressive. */
+const WISH_LIMIT = 5000;
 
-type WishBody = { code?: unknown; gifts?: unknown };
+type WishBody = { code?: unknown; text?: unknown; gifts?: unknown };
 
 const reply = (value: unknown, status = 200) =>
   Response.json(value, {
@@ -18,9 +17,9 @@ const reply = (value: unknown, status = 200) =>
 const fail = (error: string, status = 400) => reply({ error }, status);
 
 /**
- * The person whose code is sent sees their own gift ideas and, once they
- * have drawn, the ideas of the one person they're buying for. Nobody else's.
- * Sending gifts saves that person's own list first.
+ * The person whose code is sent sees their own wish list and, once they
+ * have drawn, the list of the one person they're buying for. Nobody else's.
+ * Sending text saves that person's own list first.
  */
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
@@ -32,25 +31,27 @@ export async function POST(request: Request) {
     const me = await findByCode(body.code);
     if (!me) return fail("That code doesn’t match anyone.", 401);
 
-    if (body.gifts !== undefined) {
-      if (!Array.isArray(body.gifts) || body.gifts.length > COUNT)
-        return fail(`Write up to ${COUNT} gift ideas.`);
-      const gifts = body.gifts.map((g) =>
-        typeof g === "string" ? g.trim().replace(/\s+/g, " ") : "",
-      );
-      if (gifts.some((g) => g.length > LENGTH))
-        return fail(`Keep each idea under ${LENGTH} characters.`);
-      if (!gifts.some(Boolean)) return fail("Write at least one gift idea.");
-      await saveWishes(me.name, gifts.slice(0, COUNT));
+    // "gifts" is what pages opened before this update still send.
+    const sent = body.text ?? body.gifts;
+    if (sent !== undefined) {
+      if (typeof sent !== "string" && !Array.isArray(sent))
+        return fail("Write your wish list first.");
+      const text = wishText(typeof sent === "string" ? [sent] : sent)
+        .replace(/\r\n?/g, "\n")
+        .replace(/\n{4,}/g, "\n\n\n");
+      if (!text) return fail("Write at least one gift idea.");
+      if (text.length > WISH_LIMIT)
+        return fail(`Keep it under ${WISH_LIMIT} characters.`);
+      await saveWishes(me.name, text);
     }
 
     const mine = await getWishes(me.name);
     const { roster, group } = await getRoster();
     const round = await getRound(await currentEvent());
-    let recipient: { name: string; gifts: string[] } | null = null;
+    let recipient: { name: string; text: string } | null = null;
     if (round && round.roster === group && round.claims[me.index]) {
       const name = roster[round.assignments[me.index]];
-      recipient = { name, gifts: (await getWishes(name)).filter(Boolean) };
+      recipient = { name, text: await getWishes(name) };
     }
     return reply({ mine, recipient });
   } catch {

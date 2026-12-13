@@ -249,12 +249,12 @@ export function claim(
     : fileClaim(event, roster, size, giver, allowed);
 }
 
-/* ---------- Wish lists: up to 3 gift ideas per person ---------- */
+/* ---------- Wish lists: free text per person ---------- */
 
 const wishesKey = "santa:wishes";
 const wishesFile = path.join(process.cwd(), "data", "wishes.json");
 
-async function readWishesFile(): Promise<Record<string, string[]>> {
+async function readWishesFile(): Promise<Record<string, unknown>> {
   noDisk();
   try {
     return JSON.parse(await fs.readFile(wishesFile, "utf8"));
@@ -264,29 +264,43 @@ async function readWishesFile(): Promise<Record<string, string[]>> {
   }
 }
 
-const asList = (text: string | null | undefined) => {
-  try {
-    const v = JSON.parse(text ?? "[]");
-    return Array.isArray(v) ? v.map(String) : [];
-  } catch {
-    return [];
-  }
-};
-
-/** A person's gift ideas (an empty list when they haven't written any). */
-export async function getWishes(name: string): Promise<string[]> {
-  if (redis) return asList((await redis.hgetall(wishesKey))[name]);
-  return locked(async () => (await readWishesFile())[name] ?? []);
+/**
+ * A saved wish list as text. Lists saved before were up to 3 separate gift
+ * ideas; those are joined into one text, one idea per line, so nothing that
+ * was written is lost.
+ */
+export function wishText(saved: unknown): string {
+  if (typeof saved === "string") return saved.trim();
+  if (Array.isArray(saved))
+    return saved
+      .map((g) => String(g ?? "").trim())
+      .filter(Boolean)
+      .join("\n");
+  return "";
 }
 
-export async function saveWishes(name: string, gifts: string[]) {
+/** A person's wish list ("" when they haven't written one). */
+export async function getWishes(name: string): Promise<string> {
   if (redis) {
-    await redis.hset(wishesKey, name, JSON.stringify(gifts));
+    const raw = (await redis.hgetall(wishesKey))[name];
+    if (raw == null) return "";
+    try {
+      return wishText(JSON.parse(raw));
+    } catch {
+      return wishText(raw);
+    }
+  }
+  return locked(async () => wishText((await readWishesFile())[name]));
+}
+
+export async function saveWishes(name: string, text: string) {
+  if (redis) {
+    await redis.hset(wishesKey, name, JSON.stringify(text));
     return;
   }
   await locked(async () => {
     const all = await readWishesFile();
-    all[name] = gifts;
+    all[name] = text;
     await fs.mkdir(path.dirname(wishesFile), { recursive: true });
     const temp = wishesFile + "." + process.pid + ".tmp";
     await fs.writeFile(temp, JSON.stringify(all, null, 2));

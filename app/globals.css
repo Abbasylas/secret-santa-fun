@@ -1777,3 +1777,30 @@ dialog.open {
     transform: scale(0.9);
   }
 }
+
+/* Wish list: one big text box */
+.wishlist textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 9.5em;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffffff40;
+  background: #0003;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.wishlist .count {
+  justify-self: end;
+  margin-top: -4px;
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+.wishlist .theirs .wishText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}

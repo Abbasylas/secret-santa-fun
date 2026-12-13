@@ -84,7 +84,9 @@ Code changes, added people and the current round are stored in Redis (`santa:cod
 
 ## Wish lists
 
-After logging in, anyone can tap **Wish lists** to write up to 3 gift ideas.
+After logging in, anyone can tap **Wish lists** and write their wish list in
+their own words (up to 5000 characters). Lists saved in the older format of
+3 separate ideas are shown as one text, one idea per line.
 Each person only ever sees their own list and, once they've drawn, the list
 of the one person they're buying for (`/api/wishes`). Lists are kept across
 new rounds.
