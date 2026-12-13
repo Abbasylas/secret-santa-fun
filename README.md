@@ -32,6 +32,7 @@ app/
   api/login/route.ts    checks a secret code, returns the person's name
   api/draw/route.ts     GET draw list · POST draw for a code
   api/admin/route.ts    organizer only: change codes, start a new round
+  api/health/route.ts   which storage is connected and whether it answers
 components/
   soundtrack.tsx        autoplaying music + mute button
   welcome-gate.tsx      secret-code entry and the welcome greeting
@@ -46,7 +47,8 @@ lib/
   artist-art.ts         list of logo/mask images per artist
   jar-geometry.ts       outline of the glass jar
   draw.ts               fair random matching
-  store.ts              saves draws to Upstash Redis (or data/draws.json locally)
+  store.ts              draws, codes and rounds (Redis, or data/ locally)
+  kv.ts                 finds and talks to the connected Redis
 public/
   logos/<artist>/       logos and masks around the page
   letters/<artist>/     photos printed on the letters in the jar
@@ -59,11 +61,14 @@ tests/                  node:test tests for the matching
 
 ## Deploy on Vercel
 
-1. Import this GitHub repo in Vercel (framework: Next.js).
-2. In the project, open **Storage → Create / Connect → Upstash (Redis)** and connect it to the project. This adds `KV_REST_API_URL` / `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
-3. Redeploy so the new variables are picked up.
+1. In Vercel, **Add New → Project**, import this GitHub repo (framework: Next.js, no settings to change).
+2. In the project, open **Storage → Create Database → Upstash for Redis** (free plan is plenty) and connect it to the project for all environments.
+3. **Redeploy** (Deployments → ⋯ → Redeploy) so the new variables are picked up.
+4. Open `https://<your-site>/api/health`. It should say `"storage": "upstash"` (or `"redis"`) and `"ok": true`.
 
-Draws are then saved in Redis and survive every redeploy. Without Redis (local `npm run dev`), draws go to `data/draws.json`.
+Any Redis connected to the project works: Upstash's `KV_REST_API_URL` / `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`, a plain `REDIS_URL`, and the same names with a custom prefix (for example `STORAGE_KV_REST_API_URL`). If `/api/health` says `"storage": "none"`, no database is connected to that environment yet: connect it and redeploy.
+
+Without Redis (local `npm run dev`), everything is saved under `data/`.
 
 ## Organizer tools
 

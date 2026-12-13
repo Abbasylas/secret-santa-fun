@@ -1,12 +1,13 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { Redis } from "@upstash/redis";
+import { kv } from "@/lib/kv";
 import { shuffle } from "@/lib/draw";
 
 /*
- * Draw results are kept in Upstash Redis when it is connected (on Vercel:
- * Storage tab → Upstash Redis, which adds the env vars below). Without it,
- * for local development, they go to data/draws.json.
+ * Draw results are kept in Redis when one is connected to the Vercel project
+ * (see lib/kv.ts for the variables it looks for). Without it, for local
+ * development, they go to data/draws.json. On Vercel there is no lasting
+ * disk, so without Redis every save fails with a clear error instead.
  *
  * The whole round (who gives to whom) is created once, on the first draw,
  * with an atomic "set if missing", so two people drawing at the same moment
@@ -22,15 +23,15 @@ export type Round = {
 };
 type Plan = Omit<Round, "claims">;
 
-const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-const token =
-  process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-const redis = url && token ? new Redis({ url, token }) : null;
+const redis = kv;
+const missing =
+  "No Redis connected: draws can't be saved. Connect a Redis database (Upstash) in the Vercel project's Storage tab and redeploy.";
 
-if (!redis && process.env.VERCEL)
-  console.error(
-    "No Redis connected: draws can't be saved. Connect Upstash Redis in the Vercel project's Storage tab and redeploy.",
-  );
+/** Which storage this deployment uses. */
+export const storageKind = kv?.kind ?? (process.env.VERCEL ? "none" : "file");
+
+const parse = <T>(text: string | null): T | null =>
+  text == null ? null : (JSON.parse(text) as T);
 
 const roundKey = (event: string) => `santa:${event}:round`;
 const claimsKey = (event: string) => `santa:${event}:claims`;
@@ -39,10 +40,10 @@ const claimsKey = (event: string) => `santa:${event}:claims`;
 
 async function redisRound(event: string): Promise<Round | null> {
   const [plan, claims] = await Promise.all([
-    redis!.get<Plan>(roundKey(event)),
-    redis!.hgetall<Record<string, string>>(claimsKey(event)),
+    redis!.get(roundKey(event)).then((t) => parse<Plan>(t)),
+    redis!.hgetall(claimsKey(event)),
   ]);
-  return plan ? { ...plan, claims: claims ?? {} } : null;
+  return plan ? { ...plan, claims } : null;
 }
 
 async function redisClaim(
@@ -53,13 +54,17 @@ async function redisClaim(
 ) {
   await redis!.set(
     roundKey(event),
-    { roster, assignments: shuffle(size) },
-    { nx: true },
+    JSON.stringify({ roster, assignments: shuffle(size) }),
+    true,
   );
-  const plan = await redis!.get<Plan>(roundKey(event));
+  const plan = parse<Plan>(await redis!.get(roundKey(event)));
   if (!plan) throw Error("Round missing after create.");
   if (plan.roster === roster)
-    await redis!.hsetnx(claimsKey(event), String(giver), new Date().toISOString());
+    await redis!.hsetnx(
+      claimsKey(event),
+      String(giver),
+      new Date().toISOString(),
+    );
   return { roster: plan.roster, recipient: plan.assignments[giver] };
 }
 
@@ -74,7 +79,15 @@ function locked<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+function noDisk() {
+  if (process.env.VERCEL) {
+    console.error(missing);
+    throw Error(missing);
+  }
+}
+
 async function read(): Promise<Record<string, Round>> {
+  noDisk();
   try {
     return JSON.parse(await fs.readFile(file, "utf8"));
   } catch (error) {
@@ -120,6 +133,7 @@ const eventKey = "santa:event";
 const codesKey = "santa:codes";
 
 async function readSettingsFile(): Promise<Settings> {
+  noDisk();
   try {
     return JSON.parse(await fs.readFile(settingsFile, "utf8"));
   } catch (error) {
@@ -138,15 +152,15 @@ async function writeSettingsFile(settings: Settings) {
 export async function getSettings(): Promise<Settings> {
   if (!redis) return locked(readSettingsFile);
   const [event, codes] = await Promise.all([
-    redis.get<string>(eventKey),
-    redis.hgetall<Record<string, string>>(codesKey),
+    redis.get(eventKey),
+    redis.hgetall(codesKey),
   ]);
-  return { event: event ?? undefined, codes: codes ?? {} };
+  return { event: event ?? undefined, codes };
 }
 
 export async function saveCode(name: string, code: string) {
   if (redis) {
-    await redis.hset(codesKey, { [name]: code });
+    await redis.hset(codesKey, name, code);
     return;
   }
   await locked(async () => {
@@ -188,4 +202,10 @@ export function claim(
   return redis
     ? redisClaim(event, roster, size, giver)
     : fileClaim(event, roster, size, giver);
+}
+
+/** Checks that storage can be reached (for /api/health). */
+export async function ping() {
+  if (redis) await redis.get("santa:ping");
+  else await getSettings();
 }
