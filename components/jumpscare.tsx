@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { SCARE_SRC } from "@/lib/surprise-images";
+import { useEffect, useRef, useState } from "react";
+import { SCARE_DATA_URL } from "@/lib/scare-image";
 
 /*
  * A jumpscare: a face fills the screen with a sudden hit, a slow distorted
@@ -153,25 +153,28 @@ export function Jumpscare({
   onDone: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  /** The picture is on screen: only then the scream starts and the clock runs. */
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     const dialog = ref.current;
     // A modal dialog sits above everything, including the wish list panel.
     dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  useEffect(() => {
+    if (!shown) return;
     scream();
     try {
       navigator.vibrate?.([400, 80, 400]);
     } catch {}
     const timer = setTimeout(onDone, SHOW_MS);
-    return () => {
-      clearTimeout(timer);
-      dialog?.close();
-    };
-  }, [onDone]);
+    return () => clearTimeout(timer);
+  }, [shown, onDone]);
 
   return (
     <dialog
       ref={ref}
-      className="jumpscare"
+      className={"jumpscare" + (shown ? " shown" : "")}
       aria-label={caption}
       onCancel={(e) => {
         e.preventDefault();
@@ -179,7 +182,15 @@ export function Jumpscare({
       }}
       onClick={onDone}
     >
-      <img src={SCARE_SRC} alt="" decoding="sync" />
+      <img
+        src={SCARE_DATA_URL}
+        alt=""
+        decoding="sync"
+        ref={(img) => {
+          if (img?.complete) setShown(true);
+        }}
+        onLoad={() => setShown(true)}
+      />
       <p>{caption}</p>
     </dialog>
   );

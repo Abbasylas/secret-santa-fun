@@ -7,7 +7,6 @@ import { budget } from "@/lib/budget";
 import { Jumpscare, primeScream } from "@/components/jumpscare";
 import {
   GREED_SRC,
-  SCARE_SRC,
   preloadSurprises,
   whenReady,
 } from "@/lib/surprise-images";
@@ -57,7 +56,8 @@ export function WishList({ me }: { me: Me }) {
   /** After a save or delete: a 50/50 chance of either surprise. */
   async function surprise() {
     const scare = Math.random() < 0.5;
-    await whenReady(scare ? SCARE_SRC : GREED_SRC);
+    // The jumpscare picture is built in; the photo is preloaded at login.
+    if (!scare) await whenReady(GREED_SRC);
     (scare ? setScared : setJudged)(true);
   }
 

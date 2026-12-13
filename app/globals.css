@@ -1852,7 +1852,7 @@ dialog.jumpscare p {
     3px 0 #00ffe1aa,
     -3px 0 #ff0000,
     0 0 22px #ff0000;
-  animation: scare-lunge 0.45s 0.15s cubic-bezier(0.2, 1.6, 0.3, 1) both;
+  animation: scare-text 0.4s 0.15s ease-out both;
 }
 @keyframes scare-lunge {
   from {
@@ -1865,6 +1865,12 @@ dialog.jumpscare p {
   }
   to {
     transform: scale(1.12) rotate(0);
+  }
+}
+@keyframes scare-text {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
   }
 }
 @keyframes scare-shake {
@@ -1888,4 +1894,10 @@ dialog.jumpscare p {
   color: #ffb0a8;
   border-color: #ff8a7a55;
   background: #ff5a4a14;
+}
+/* Nothing moves until the picture is actually on screen */
+dialog.jumpscare:not(.shown) img,
+dialog.jumpscare:not(.shown) p {
+  animation-play-state: paused;
+  opacity: 0;
 }

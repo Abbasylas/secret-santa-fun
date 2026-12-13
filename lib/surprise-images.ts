@@ -4,7 +4,7 @@
  * version: when a picture changes, save it under a new name (…-v2.webp) and
  * update it here, so browsers that cached the old one pick up the new one.
  */
-export const SCARE_SRC = "/scare-v1.webp";
+/** The jumpscare picture itself is built into the page: lib/scare-image.ts */
 export const GREED_SRC = "/greed-v1.webp";
 
 const ready = new Map<string, Promise<void>>();
@@ -25,7 +25,6 @@ export function preload(src: string): Promise<void> {
 }
 
 export function preloadSurprises() {
-  void preload(SCARE_SRC);
   void preload(GREED_SRC);
 }
 
