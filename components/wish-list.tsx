@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Gift } from "lucide-react";
 import type { Me } from "@/components/welcome-gate";
 import { budget } from "@/lib/budget";
+import { Jumpscare, primeScream } from "@/components/jumpscare";
 
 /** Same limit as the server (app/api/wishes/route.ts). */
 const LIMIT = 5000;
@@ -40,6 +41,12 @@ export function WishList({ me }: { me: Me }) {
   const [busy, setBusy] = useState(true);
   /** The "greed" pop-up shown after a list is saved. */
   const [judged, setJudged] = useState(false);
+  /** The jumpscare that comes first. */
+  const [scared, setScared] = useState(false);
+  const afterScare = useCallback(() => {
+    setScared(false);
+    setJudged(true);
+  }, []);
 
   useEffect(() => {
     void call(me).then((r) => {
@@ -52,6 +59,7 @@ export function WishList({ me }: { me: Me }) {
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    primeScream(); // sound has to be unlocked during the tap
     setBusy(true);
     setNote(null);
     const r = await call(me, text);
@@ -60,12 +68,13 @@ export function WishList({ me }: { me: Me }) {
     setData(r);
     setText(r.mine);
     setNote({ ok: true, text: "Saved ✓ Your Secret Santa can see this." });
-    setJudged(true);
+    setScared(true);
   }
 
   const theirs = data?.recipient;
   return (
     <div className="admin wishlist">
+      {scared && <Jumpscare onDone={afterScare} />}
       {judged && (
         <button
           type="button"
