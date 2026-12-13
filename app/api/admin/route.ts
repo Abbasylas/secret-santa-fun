@@ -11,6 +11,7 @@ import {
 import {
   deletePerson,
   getRound,
+  saveAsk,
   saveCode,
   saveEvent,
   savePerson,
@@ -26,6 +27,8 @@ type AdminBody = {
   name?: unknown;
   newCode?: unknown;
   note?: unknown;
+  /** names to leave a "more details, please" request for */
+  names?: unknown;
 };
 
 const reply = (value: unknown, status = 200) =>
@@ -92,6 +95,8 @@ async function restartIfDrawn() {
  *  - "add":    add a person with a code and an optional note
  *  - "remove": remove a person who was added here
  *  - "round":  start a new round (everyone can draw again)
+ *  - "ask":    leave the anonymous "more wish list details" request with
+ *              the named people (once each; it stays until they save)
  */
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
@@ -144,6 +149,23 @@ export async function POST(request: Request) {
       const restarted = await restartIfDrawn();
       await deletePerson(name);
       return reply(await overview({ restarted }));
+    }
+
+    if (body.action === "ask") {
+      const wanted = Array.isArray(body.names) ? body.names.map(text) : [];
+      const found = wanted.map((n) =>
+        people.find((p) => normalizeName(p.name) === normalizeName(n)),
+      );
+      const missing = wanted.filter((_, i) => !found[i]);
+      if (!wanted.length || missing.length)
+        return fail(
+          missing.length
+            ? `Not on the list: ${missing.join(", ")}.`
+            : "Name who to ask.",
+        );
+      const event = await currentEvent();
+      for (const person of found) await saveAsk(event, person!.name);
+      return reply({ asked: found.map((p) => p!.name) });
     }
 
     if (body.action === "round") {
