@@ -1,0 +1,19 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# draw results (who got whom) — keep private
+/data/*
+!/data/.gitkeep
+
+# misc
+.DS_Store
+*.pem
+.env*
+npm-debug.log*

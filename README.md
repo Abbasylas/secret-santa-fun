@@ -1,0 +1,110 @@
+# Secret Santa · Midnight Draw
+
+A Next.js (App Router) + TypeScript site for drawing Secret Santa names from a jar, themed after Sleep Token, Twenty One Pilots and Tate McRae.
+
+## Run it
+
+Use Node 22.18 or newer (Node 24 recommended).
+
+```sh
+npm install
+npm run dev        # http://localhost:3000 while editing
+```
+
+For the real draw night, run the production build:
+
+```sh
+npm run build
+npm start          # http://localhost:3000
+```
+
+Everyone has to open the **same running copy** of the site (for example, the computer running `npm start`, reached over the same Wi-Fi at `http://<that-computer's-IP>:3000`).
+
+Other scripts: `npm run lint`, `npm run typecheck`, `npm test`.
+
+## Project layout
+
+```
+app/
+  layout.tsx            root layout, fonts, metadata
+  page.tsx              the jar, draw form, panels
+  globals.css           all styles
+  api/login/route.ts    checks a secret code, returns the person's name
+  api/draw/route.ts     GET draw list · POST draw for a code
+components/
+  soundtrack.tsx        autoplaying music + mute button
+  welcome-gate.tsx      secret-code entry and the welcome greeting
+  glass-jar.tsx         the SVG glass jar and its letters
+  mid-warning.tsx       Twenty One Pilots warning (photo, buzzers, voice)
+  motifs.tsx            logos and drawings around the page and in the jar
+lib/
+  participants.ts       names, secret codes, exchange ID  ← edit this
+  roster.ts             checks the list and looks people up by code
+  themes.ts             artists, songs, scenes
+  artist-art.ts         list of logo/mask images per artist
+  jar-geometry.ts       outline of the glass jar
+  draw.ts               fair random matching
+  store.ts              saves draws to Upstash Redis (or data/draws.json locally)
+public/
+  logos/<artist>/       logos and masks around the page
+  letters/<artist>/     photos printed on the letters in the jar
+  jar-bow.webp          velvet bow and bells on the jar
+  music/                optional MP3s
+  *.webp, *.ttf         scenes, artist photos, fonts
+data/                   draw results (created on the first draw)
+tests/                  node:test tests for the matching
+```
+
+## Deploy on Vercel
+
+1. Import this GitHub repo in Vercel (framework: Next.js).
+2. In the project, open **Storage → Create / Connect → Upstash (Redis)** and connect it to the project. This adds `KV_REST_API_URL` / `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
+3. Redeploy so the new variables are picked up.
+
+Draws are then saved in Redis and survive every redeploy. Without Redis (local `npm run dev`), draws go to `data/draws.json`.
+
+To start a fresh round, change `exchangeId` in `lib/participants.ts`, or delete the `santa:<exchangeId>:round` and `santa:<exchangeId>:claims` keys in the Upstash console.
+
+## Set up a real exchange
+
+Edit `lib/participants.ts`:
+
+1. Replace the sample people. Each one has a `name` and their own secret `code` (at least 4 letters or digits; case, spaces and dashes don't matter). Names and codes must all be different.
+2. Send each person their code privately. On the site they type the code, get a personal welcome, and the jar draws for them. There is no name box, so nobody can draw for someone else without their code.
+3. Set a new `exchangeId`, for example `family-2026`.
+4. Keep `showRecipientList` false so nobody can work out matches from the list.
+5. After the first draw the list is locked for that `exchangeId`. Use a new ID for a new round.
+
+To make a random code: `node -p "require('node:crypto').randomBytes(4).toString('hex').toUpperCase()"`.
+
+A person stays signed in until they close the tab. "Not you? Use another code" switches person on a shared phone.
+
+Draw results are stored in Upstash Redis on Vercel (or `data/draws.json` locally). Anyone who opens them can see who got whom, so don't peek.
+
+A person can have an optional `note`, shown on their welcome card after they enter their code.
+
+The server picks a random derangement (nobody draws themselves) with cryptographic randomness. Each person draws once. Entering the same code again, on any device, shows that person's match again.
+
+## Music
+
+The chosen artist's song plays automatically through a hidden YouTube player and loops. The pill at the bottom left mutes and unmutes it. Browsers block sound until the visitor taps the page, so the song starts silently and the sound comes on at the first tap.
+
+For the most reliable playback (especially on iPhones), put `sleep.mp3`, `pilots.mp3` and `tate.mp3` in `public/music`. A file there is used instead of YouTube.
+
+## Decorations
+
+Choosing Twenty One Pilots shows a warning with `public/mid-warning.webp`, buzzers and a spoken warning (silent while muted).
+
+Each artist's logos and masks float around the page, mixed with small drawings. To add one, put the image in `public/logos/<artist>/` and add a line for it in `lib/artist-art.ts`.
+
+The jar is drawn in SVG (`components/glass-jar.tsx`): glass, rim, snow and fairy lights, filled with envelopes, letters and photo cards printed with that artist's photos. The photos live in `public/letters/<artist>/` and are listed at the top of `glass-jar.tsx`.
+
+## Credits
+
+Artist photos from Wikimedia Commons, cropped and compressed:
+
+- [Sleep Token at Wembley Arena](https://commons.wikimedia.org/wiki/File:Sleep_Token,_Wembley_Arena,_London_(cropped).jpg) by Drew de F Fawkes, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
+- [Tyler Joseph 2022 Live Performance](https://commons.wikimedia.org/wiki/File:Tyler_Joseph_2022_Live_Performance.jpg) by Samuel Brown, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- [Tate McRae live in Birmingham](https://commons.wikimedia.org/wiki/File:Tate_McRae_live_in_Birmingham_01.png) by the CwE, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Great Vibes, Manrope and Cormorant Garamond are Google Fonts; their licenses are in `public`. Icons from lucide-react. A private, unaffiliated fan project.
